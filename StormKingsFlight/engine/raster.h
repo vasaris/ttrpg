@@ -1,4 +1,5 @@
 
+namespace Terrain {extern float ox,oz;extern int groundCount;}
 // Software path for browsers with hardware acceleration disabled.
 const int MaxPixels=1024*680;
 const int S=1280;
@@ -43,6 +44,7 @@ void shadows(){
  for(auto &v:depthMap)v=-1e5f;
  cells.len=0;
  for(int i=0;i<baseCount;i+=3)
+  if((geo[i].p-center).dot(geo[i].p-center)<sq(shadext*2.f))
   filltri<true>(mapP(geo[i].p),mapP(geo[i+1].p),mapP(geo[i+2].p),0,S,S,nullptr);
  for(int i=0;i<baseCount;i+=144){
   V l=geo[i].p,h=l;int end=min(i+144,baseCount);
@@ -103,6 +105,13 @@ inline V paint(Pix b,V p,float z,bool reflected){
  auto &m=geo[b.face];
  float occ=reflected?.85f:occl(p);
  V col=unpack(m.diffuse)+unpack(m.key)*occ;
+ if(openWorld&&b.face<Terrain::groundCount&&z>94){
+  float x=p.x+Terrain::ox,y=p.z+Terrain::oz;
+  float n=tex2(x*.0025f,y*.0025f)*.46f+tex2(x*.014f,y*.014f)*.27f;
+  if(z<220000)n+=tex2(x*.067f,y*.067f)*.23f;
+  if(z<28000)n+=tex2(x*.39f,y*.39f)*.18f;
+  col=col*(1+sm(94,680,z)*n);
+ }
  if(z<97&&!reflected){
  float s=tex2(p.x*5+p.y*1.6f,p.z*6+p.y*5.3f)+.52f*tex2(p.x*35+p.y*16,p.z*32-p.y*29);
  if(z<28)s+=.26f*tex2(p.x*177-p.y*19,p.z*177+p.y*123);
@@ -116,7 +125,7 @@ inline V paint(Pix b,V p,float z,bool reflected){
 }
 void render(){
  fw=(look-cam).unit();rt=Y.cross(fw).unit();up=fw.cross(rt);rt=rt*cosf(bank)+up*sinf(bank);up=fw.cross(rt);
- bool wet=sea>-1000;
+ bool wet=sea!=-5000&&cam.y>sea;
  if(wet&&id!=14){V o=cam;o.y=2*sea-o.y;V r=rt,u=up,d=fw;r.y*=-1;u.y*=-1;d.y*=-1;
  raster(refpix,W/2,H/2,f*.5f,o,r,u,d);
  for(int j=0;j<H/2;j++)for(int i=0;i<W/2;i++){
@@ -134,6 +143,13 @@ void render(){
  if(wet&&v.y<-.0002f&&cam.y+z*v.y<sea){
  float d=(sea-cam.y)/v.y;V p=cam+v*d;buf[k].z=1/d;
  float m=tex2(p.x*12+T*5,p.z*28+T*16),n=tex2(p.x*6-T*7,p.z*10+T*5),l=tex2(p.x*4+T*4,p.z*4);
+ if(d>190){
+  float x=p.x+Terrain::ox,y=p.z+Terrain::oz;
+  float w=sm(190,2200,d);
+  m=mix(m,tex2(x*.013f+T*.21f,y*.046f)*.51f,w);
+  n=mix(n,tex2(x*.003f,y*.0057f-T*.11f)*.82f,w);
+  l=mix(l,tex2(x*.023f,y*.062f-T*.4f)*.74f,w);
+ }
  float amp=(.5f+storm*2)*min(1.f,28/d)*W*.026f;
  int x=clamp(int(i*.5f+(n+m*.4f)*amp*.44f),0,W/2-1),y=clamp(int(j*.5f+(m*.67f+n*.4f+l*.5f)*amp),0,H/2-1);
  V refl=reflection[y*W/2+x];float fr=.31f+.52f*pow4(sat(1+v.y+n*.23f));

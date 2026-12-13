@@ -91,3 +91,129 @@ dialog{max-width:min(95vw,1200px);width:100%;padding:24px 30px 30px;max-height:9
 #compassGate{color:var(--gold);font-size:1rem;position:absolute;left:50%;top:12px;text-shadow:0 1px 3px #100911}
 #compassGate:after{content:'◆'}
 @media (max-height:555px){#gateway{font-size:.73rem}#gateway span{padding:3px 6px}}
+/* Atlas and flight deck */
+#explore{margin-top:18px;color:#ffe0a5;letter-spacing:.01em;font-weight:500}#explore small{font-size:.72rem;border:1px solid #dfc38177;padding:.06rem .36rem;border-radius:4px}
+#explore:hover{color:white}
+#catalog{padding:0;width:min(1450px,96vw);max-width:none;height:min(920px,92dvh);max-height:96dvh;overflow:hidden;background:#0f1f2b}
+.chart{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,27vw,370px)}
+.mapBox{position:relative;overflow:hidden;background:#122e3e;min-height:0}
+#atlasMap{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#atlasMap:active{cursor:grabbing}
+.chartCaption{position:absolute;top:24px;left:28px;text-shadow:0 2px 6px #092531;pointer-events:none}
+.chartCaption h2{font-size:2rem;color:var(--pale);margin-top:3px}.chartCaption .smcaps{font-size:.68rem}
+#legend{display:flex;flex-direction:column;padding:19px 21px;min-height:0;overflow:hidden;border-left:1px solid #f6d69550;background:linear-gradient(135deg,#152937,#0b1923)}
+#legend h2,#jukebox h2{font-size:1.52rem;color:var(--pale)}
+#legend .close,#jukebox .icon{width:34px;height:34px}
+#query,#track{display:block;width:100%;border-radius:6px;background:#081620a6;border:1px solid #adc1c854;padding:11px 12px;font-size:.84rem;margin:17px 0 9px;outline-offset:0}
+#query::placeholder{color:#bed0d9aa}
+#catalogList{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#6c766f transparent;color:#d9dbd4;font-size:.87rem}
+#catalogList button{width:100%;justify-content:start;text-align:left;min-height:55px;padding:7px 8px 7px 3px;border-bottom:1px solid #e0cdab20;gap:9px}
+#catalogList button i{width:25px;font:500 .72rem system-ui;color:#f5d79e;text-align:center;flex-shrink:0}
+#catalogList button span{font:1.025rem/1.25 Georgia,serif;flex:1}
+#catalogList button small{display:block;font:.7rem/1.6 system-ui;color:#b2c3c8}
+#catalogList button em{font:normal .71rem system-ui;color:#e4d5b8;white-space:nowrap}
+#catalogList button:hover{background:#ffffff08}#catalogList button.active{background:#f3cf8c12;color:var(--gold);box-shadow:inset 2px 0 var(--gold)}
+#destination{border-top:1px solid #ebcb8b80;padding-top:14px}
+#pinType{font-size:.65rem}
+#pinName{font:1.5rem/1.23 Georgia,serif;margin:3px 0 4px}
+#pinDistance{font-size:.82rem;color:#d3dfe1;margin:5px 0 13px}
+.go{display:flex;gap:8px}#destination .action{height:41px;flex:1;padding:0 10px;font-size:.85rem;gap:6px}
+#mark{margin:11px 0 0;width:100%;font-size:.81rem}
+#mapControls{position:absolute;right:15px;bottom:20px;display:flex;flex-direction:column;gap:5px}
+#mapControls button,#speedDock,#course,#sighting,#jukebox{background:#091b28d9;border:1px solid #eee1ba57;backdrop-filter:blur(13px);box-shadow:0 4px 20px #03101a33;border-radius:8px}
+#mapControls button{font-size:1.33rem;width:38px;height:38px}
+#scaleBar{position:absolute;bottom:24px;left:24px;border:solid #e6d3ad;border-width:0 1px 2px;height:6px;line-height:0;padding-bottom:22px;white-space:nowrap;font-size:.74rem;text-shadow:0 1px 3px #000;pointer-events:none}
+#speedDock{position:absolute;right:var(--side);top:90px;width:230px;padding:12px 15px;line-height:1.3;background:#071b28b8}
+#speedDock>div,.mix{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#speedDock label,#speedDock output{font-size:.8rem;color:#e1e9e9}#speedDock output{color:#ffe3a4;font-weight:600;font-variant-numeric:tabular-nums}
+#speedDock .adjust button{font-size:1.2rem;height:33px;width:27px}
+#speedDock input,.mix input{min-width:0;width:30%;margin:0}
+#presets button{font-size:.69rem;color:#e0e7e9;border-bottom:1px solid transparent;padding:3px 0}
+#presets button:hover,#presets button.lit{color:var(--gold);border-color:var(--gold)}
+#radar{position:absolute;top:86px;left:var(--side);border-radius:100%;overflow:hidden;border:1px solid #ffedbbd9;width:136px;height:136px;box-shadow:0 2px 12px #09182369,0 0 0 4px #0b223376}
+#radar canvas{width:100%;height:100%;border-radius:100%}
+#radar:hover{outline:2px solid var(--gold);outline-offset:3px}
+#course{position:absolute;left:50%;top:78px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:6px 11px 6px 16px;font-size:.86rem;max-width:47vw}
+#courseName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pilot{color:var(--gold);font-weight:600;border-left:1px solid #eed79c42;padding:3px 0 3px 11px}
+#clearRoute svg{width:17px}
+#sighting{position:absolute;left:var(--side);top:246px;width:222px;pointer-events:none;padding:12px 15px;background:#0b1d29aa}
+#sighting>*{display:block}#sighting span{font-size:.62rem}#sighting strong{font:1.18rem Georgia,serif;margin:5px 0}#sighting small{font-size:.78rem;color:#d9e5e9}
+body.tour #speedDock,body.tour #course{display:none}
+#hint{top:140px;max-width:48vw}
+#jukebox{position:absolute;z-index:5;top:79px;right:var(--side);width:min(392px,95vw);max-height:calc(100dvh - 100px);overflow:auto;padding:15px 17px 16px}
+#track{background:#112837;font-size:.87rem;margin:12px 0}
+#ytbox iframe{display:block;width:100%;height:202px;min-width:200px;border:0}
+#trackStatus,#extern{font-size:.86rem;color:var(--gold)}.mix{margin:12px 0;font-size:.78rem}
+#musicTip{margin:6px 0 0;color:#ccdadf;font-size:.75rem;line-height:1.5}
+#jukebox:not([hidden])~dialog{isolation:isolate}
+#measure{white-space:nowrap}
+@media(max-width:990px){
+ #sighting{width:175px;top:213px}#sighting small{display:none}
+ #radar{width:106px;height:106px}#speedDock{width:186px}
+ #hint{max-width:43vw;top:149px;font-size:.78rem}
+ #course{max-width:45vw}
+ #place{font-size:1.42rem}
+}
+@media(max-width:740px){
+ #catalog{height:97dvh;width:97vw;border-radius:8px}
+ .chart{grid-template-columns:1fr;grid-template-rows:46% 54%}
+ #legend{padding:10px 15px 12px;border:0}
+ #legend .titlebar{position:absolute;top:12px;right:12px}#legend h2{display:none}
+ .chartCaption{top:13px;left:16px}.chartCaption h2{font-size:1.3rem}.chartCaption .smcaps{font-size:.55rem}
+ #query{margin:0 0 6px;padding:9px 11px;font-size:16px}
+ #catalogList button{min-height:41px;padding:4px 6px}
+ #catalogList button small{font-size:.64rem}#catalogList button span{font-size:.93rem}
+ #destination{padding-top:6px}#pinType{font-size:.57rem}
+ #pinName{font-size:1.15rem;margin:3px 0}#pinDistance{margin:3px 0 7px;font-size:.76rem}
+ #destination .action{height:35px}#mark{margin:6px 0 0;font-size:.76rem}
+ #mapControls{right:10px;bottom:11px}#mapControls button{width:32px;height:32px}#scaleBar{bottom:13px;left:14px}
+ #radar{top:73px;left:16px;width:81px;height:81px}
+ #speedDock{width:168px;top:69px;right:13px;padding:7px 9px}
+ #speedDock .adjust button{height:29px}#speedDock label,#speedDock output{font-size:.72rem}
+ #presets button{font-size:.66rem}
+ #sighting{top:220px;left:15px;max-width:50vw}
+ #sighting strong{font-size:1rem}
+ #course{top:166px;width:max-content;max-width:93vw;font-size:.78rem}
+ #hint{top:30%;width:max-content;max-width:80vw;font-size:.76rem}
+ #jukebox{top:63px;right:2.5vw;max-height:calc(100dvh - 80px)}
+ [data-screen=fly] #bearing{width:85px;left:32%}
+ #explore{margin-top:11px;font-size:.86rem}
+}
+@media(max-width:435px){
+ #home strong{font-size:.89rem}#home .emblem{width:32px;height:32px}
+ #home small{font-size:.48rem}
+ #header .tools .icon{width:34px;height:34px}
+ #header .tools{gap:5px}
+}
+@media(max-width:365px){#home span{display:none}.flightTools{gap:4px}#switch{font-size:.72rem;padding:0 .45em}#speedDock{width:153px}}
+@media(max-height:600px){
+ #explore{display:none}#radar{width:70px;height:70px;top:62px}#speedDock{top:62px;width:170px;padding:5px 8px}
+ #sighting{top:145px}#sighting small,#sighting span{display:none}#sighting strong{font-size:.86rem;margin:0}
+ #hint{top:32%}#course{top:65px}#catalog{height:97dvh}
+ #legend{padding:10px 13px}#query{margin:6px 0}#destination{padding-top:6px}#pinName{font-size:1.15rem}
+ #pinDistance{margin:4px 0}#mark{margin-top:5px}#pinType{display:none}
+}
+@media(max-height:580px) and (min-width:520px){
+ .chart{grid-template-columns:1fr 286px;grid-template-rows:100%}
+ #legend .titlebar{position:static}#legend h2{display:block;font-size:1.2rem}
+ #course{max-width:37vw;left:44%}
+}
+@media(max-height:540px) and (max-width:519px){
+ .chart{grid-template-rows:37% 63%}#pinType,#mapControls button:nth-child(-n+2){display:none}#legend{padding:4px 8px}
+ #destination{display:grid;grid-template-columns:1fr auto;align-items:center}#pinName{font-size:.98rem}#pinDistance{font-size:.7rem}.go{grid-column:1/3}
+ #mark{grid-column:1/3}
+}
+
+.routeActions,.lowOption{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.routeActions{margin-top:11px}
+.lowOption{color:var(--pale);font-size:.81rem;cursor:pointer;white-space:nowrap}
+.lowOption input{accent-color:var(--gold);width:16px;height:16px;margin:0}
+.routeActions #mark{margin:0;width:auto;gap:6px}
+#speedDock input{height:20px}
+#trackStatus{line-height:1.25}
+@media(min-width:1020px) and (min-height:740px){
+ body[data-screen=fly]:not(.tour) #jukebox{top:218px;max-height:calc(100dvh - 296px)}
+}
+@media(max-width:740px),(max-height:600px){.routeActions{margin-top:6px}.lowOption{font-size:.76rem}}
+@media(max-height:540px) and (max-width:519px){.routeActions{grid-column:1/3}}
+@media(pointer:coarse) and (max-height:510px){body[data-screen=fly]:not(.tour) .touch{bottom:82px}#sighting{top:132px}}

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101e2a">
 <title>Storm King’s Thunder • Полёт над Севером</title>
-<meta name="description" content="Лети над Севером Фаэруна. Свободный полёт и путешествие по 22 местам из Storm King’s Thunder.">
+<meta name="description" content="Лети над Севером Фаэруна. Единая карта, 95 точек и большой тур по 22 местам из Storm King’s Thunder.">
 <link rel="icon" href="crest.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -35,6 +35,9 @@
 <symbol id="i-key" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7m-14 6 7-7 7 7"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 6 7 7 7-7m-14 6 7 7 7-7"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M8 18V6l12-3v12M8 10l12-3"/><ellipse cx="5.2" cy="18.5" rx="3.1" ry="2.5"/><ellipse cx="17.2" cy="15.5" rx="3.1" ry="2.5"/></symbol>
+<symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
 </defs></svg>
 <div id="scenery" aria-hidden="true"><div id="backdrop"></div><div id="motes"></div></div>
 <canvas id="world" tabindex="-1" aria-label="Трёхмерный полёт"></canvas>
@@ -43,6 +46,7 @@
  <button id="home" title="На главный экран" aria-label="На главный экран"><svg class="emblem"><use href="#i-crest"/></svg><span><strong>Полёт над Севером</strong><small>FORGOTTEN REALMS</small></span></button>
  <div id="bearing"><div id="heading"></div><span id="compassGate" hidden></span><i></i></div>
  <div class="tools">
+  <button id="music" class="icon" data-i="music" aria-label="Музыка и плейлисты" title="Музыка и плейлисты • J"></button>
   <button id="sound" class="icon" data-i="mute" aria-label="Включить звук" title="Включить звук"></button>
   <button id="full" class="icon" data-i="full" aria-label="На весь экран" title="На весь экран"></button>
   <button id="help" class="icon" data-i="help" aria-label="Управление" title="Управление • ?"></button>
@@ -52,8 +56,9 @@
  <section id="mainTitle">
   <h1>Storm King’s<br><span>Thunder</span></h1>
   <div class="flourish"><i></i><svg viewBox="0 0 78 20" aria-hidden="true"><path d="M0 10h26l5-5m-5 5 5 5M78 10H52l-5-5m5 5-5 5M39 1l8 9-8 9-8-9Z" fill="none" stroke="currentColor"/><path d="m39 5 4 5-4 5-4-5z" fill="currentColor"/></svg><i></i></div>
-  <div class="launch"><button class="action primary" id="fly" data-i="fly">Свободный полёт</button><button class="action" id="tour" data-i="play">Большой тур <span id="duration">3:26</span></button></div>
+  <div class="launch"><button class="action primary" id="fly" data-i="fly">Свободный полёт</button><button class="action" id="tour" data-i="play">Большой тур <span id="duration">9:26</span></button></div>
   <label class="safe"><input type="checkbox" id="safe" autocomplete="off"><span></span>Без спойлеров III акта</label>
+  <button id="explore" class="plain" data-i="map"><span>Открыть карту Севера</span><small>M</small></button>
  </section>
  <section class="chooser">
   <div class="striptop"><div class="smcaps">Место старта</div><i class="rule"></i><button class="plain" id="atlas" data-i="map"><span id="atlasText">Все локации</span></button><button id="back" aria-label="Предыдущие локации" class="round" data-i="left"></button><button id="forward" aria-label="Следующие локации" class="round" data-i="right"></button></div>
@@ -63,11 +68,19 @@
 <section id="inflight" hidden>
  <div class="touch" id="pad"><i></i></div><div class="touch" id="lifts"><button id="rise" data-i="up" aria-label="Подъём"></button><button id="drop" data-i="down" aria-label="Спуск"></button></div>
  <div id="hint"></div><div id="gateway" hidden><span></span><i></i></div>
+ <div id="speedDock">
+  <div><label for="speed">Скорость</label><output id="topSpeed" for="speed"></output></div>
+  <div class="adjust"><button id="slower" aria-label="Медленнее">−</button><input type="range" min="0" max="500" value="100" step="1" id="speed" aria-label="Скорость полёта"><button id="faster" aria-label="Быстрее">+</button></div>
+  <div id="presets"><button data-sp="0">Шаг</button><button data-sp="150">Полёт</button><button data-sp="300">Ветер</button><button data-sp="500">Гром</button></div>
+ </div>
+ <div id="course" hidden><span id="courseName"></span><button id="pilot">Лететь</button><button data-i="x" id="clearRoute" aria-label="Убрать цель"></button></div>
+ <div id="sighting" hidden aria-live="polite"><span class="smcaps">Встреча в пути</span><strong></strong><small></small></div>
+ <button id="radar" aria-label="Открыть карту Севера" title="Карта Севера • M"><canvas width="276" height="276" id="compass"></canvas></button>
  <div id="cockpit">
   <div id="readout"><div id="placeMode" class="smcaps"></div><div id="place"></div><div id="measure"></div></div>
   <div class="tools flightTools">
    <button class="icon" id="prev" data-i="left" title="Назад • [" aria-label="Предыдущая локация"></button>
-   <button class="icon" id="open" data-i="map" title="Все локации • M" aria-label="Все локации"></button>
+   <button class="icon" id="open" data-i="map" title="Карта Севера • M" aria-label="Карта Севера"></button>
    <button class="icon" id="next" data-i="right" title="Дальше • ]" aria-label="Следующая локация"></button>
    <button class="icon" id="pause" data-i="pause" title="Пауза • Пробел" aria-label="Пауза"></button>
    <button class="action" id="switch" data-i="fly">Взять управление</button>
@@ -80,10 +93,43 @@
 <div id="notice" role="status" hidden></div>
 <div id="mask" hidden><svg class="emblem"><use href="#i-crest"/></svg><span id="loading">Прокладываем маршрут…</span></div>
 <dialog id="catalog" aria-labelledby="catTitle">
- <div class="titlebar"><h2 id="catTitle">Атлас Севера</h2><button class="icon close" data-i="x" aria-label="Закрыть"></button></div>
- <div class="lead" id="catHelp"></div>
- <div id="tiles"></div>
+ <div class="chart">
+  <div class="mapBox" id="mapBox">
+   <canvas id="atlasMap" aria-label="Карта Севера. Выбери точку на карте или в списке"></canvas>
+   <div class="chartCaption"><span class="smcaps">Забытые Королевства</span><h2 id="catTitle">Север Фаэруна</h2></div>
+   <div id="mapControls"><button aria-label="Приблизить" id="zoomIn">+</button><button aria-label="Отдалить" id="zoomOut">−</button><button data-i="cross" title="Где я" aria-label="Моё положение" id="locate"></button><button id="fit" data-i="map" title="Вся карта" aria-label="Вся карта"></button></div>
+   <div id="scaleBar"></div><div id="where" hidden></div>
+  </div>
+  <div id="legend">
+   <div class="titlebar"><h2>Куда летим?</h2><button class="icon close" data-i="x" aria-label="Закрыть"></button></div>
+   <input id="query" type="search" autocomplete="off" placeholder="Поиск на русском или английском…" aria-label="Найти локацию">
+   <div id="catalogList"></div>
+   <section id="destination">
+    <span class="smcaps" id="pinType"></span><h3 id="pinName"></h3><p id="pinDistance"></p>
+    <div class="go"><button class="action primary" id="teleport">Перенестись</button><button class="action" id="autofly" data-i="fly">Лететь</button></div>
+    <div class="routeActions"><button id="mark" class="plain" data-i="pin">Метка</button><label class="lowOption" title="Автопилот следует изгибам рельефа примерно в 54 метрах над поверхностью"><input type="checkbox" id="lowPass" autocomplete="off">Низкий полёт</label></div>
+   </section>
+  </div>
+ </div>
 </dialog>
+<aside id="jukebox" hidden>
+ <div class="titlebar"><h2>Музыка Севера</h2><button class="icon" id="closeMusic" aria-label="Закрыть проигрыватель" data-i="x"></button></div>
+ <select id="track" aria-label="Выбор музыки">
+  <option value="local">Музыка по местности · без сети</option>
+  <option value="adapt">YouTube · фон по местности</option>
+  <option value="music">SKT Music · плейлист</option>
+  <option value="ambient">SKT Ambiances · плейлист</option>
+  <option value="70RNKIbZlhA">Neverwinter · Storm King’s Thunder</option>
+  <option value="-tEMu3JjtYM">The Lay of the Storm</option>
+  <option value="Cd_h9Vztcvw">SKT · Our Unofficial Soundtrack</option>
+  <option value="none">Только звуки мира</option>
+ </select>
+ <div id="ytbox" hidden></div>
+ <div id="trackStatus" aria-live="polite"></div>
+ <div class="mix"><label for="volume">Мир</label><input id="volume" type="range" min="0" max="100" value="70"><label for="scoreLevel" id="scoreLabel">Музыка</label><input id="scoreLevel" type="range" min="0" max="100" value="55"></div>
+ <a id="extern" rel="noopener" target="_blank" hidden>Открыть на YouTube ↗</a>
+ <p id="musicTip">Сетевые подборки загружаются только после выбора. Закрытие плеера останавливает YouTube.</p>
+</aside>
 <dialog id="keyboard" aria-labelledby="helpTitle">
  <div class="titlebar"><h2 id="helpTitle">Управление</h2><button class="icon close" data-i="x" aria-label="Закрыть"></button></div>
  <p class="lead">Во время тура начни движение или потяни мышью, чтобы перехватить управление. Кнопка «Вернуться в тур» продолжит маршрут с места остановки.</p>
@@ -91,18 +137,24 @@
   <div>Лететь <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
   <div>Осмотреться <span>Мышь с зажатой кнопкой или стрелки</span></div>
   <div>Выше и ниже <span><kbd>Пробел</kbd> <kbd>Ctrl</kbd> или <kbd>E</kbd><kbd>Q</kbd></span></div>
+  <div>Выбрать скорость <span><kbd>−</kbd> <kbd>+</kbd> или <kbd>1–6</kbd></span></div><div>Музыка <kbd>J</kbd></div>
   <div>Ускориться <kbd>Shift</kbd></div><div>Ближе и дальше <span>Колесо мыши</span></div>
   <div>Пауза в туре <kbd>Пробел</kbd></div><div>Тур и свободный полёт <kbd>T</kbd></div>
   <div>Атлас и смена места <span><kbd>M</kbd> <kbd>[</kbd><kbd>]</kbd></span></div>
-  <div>Показать путь к воротам <kbd>G</kbd></div><div>К началу локации <kbd>R</kbd></div><div>Сохранить кадр <kbd>P</kbd></div>
+  <div>Автопилот к метке <kbd>G</kbd></div><div>К началу локации <kbd>R</kbd></div><div>Сохранить кадр <kbd>P</kbd></div>
   <div>Скрыть интерфейс <kbd>H</kbd></div><div>Главное меню <kbd>Esc</kbd></div>
  </div>
- <p class="lead">Золотые ворота переносят в следующую локацию. Ромб на компасе указывает направление к ним. На телефоне двигайся левым стиком, поворачивай камеру пальцем и меняй высоту кнопками справа. Дважды коснись экрана, чтобы вернуть скрытый интерфейс.</p>
+ <p class="lead">На карте выбери место или нажми на любую точку. «Перенестись» отправляет туда сразу, «Лететь» ведёт через весь мир с выбранной скоростью. Включи «Низкий полёт» на карте, чтобы автопилот шёл вдоль рельефа на высоте около 54 м. На подходе к цели он замедляется. WASD возвращает ручное управление. Кнопки − и + меняют скорость, Shift временно ускоряет в четыре раза. На телефоне двигайся левым стиком, поворачивай камеру пальцем и меняй высоту кнопками справа. Дважды коснись экрана, чтобы вернуть скрытый интерфейс.</p>
+ <label class="quality">Встречи в пути<select id="chance"><option value="1">Обычные</option><option value="0.47">Чаще</option><option value="2.3">Реже</option><option value="0">Выключить</option></select></label>
  <label class="quality">Графика <select id="quality"><option value="auto">Автоматически</option><option value="low">Экономная</option><option value="high">Детальная</option><option value="cpu">Без WebGL</option></select></label>
- <p class="credits">Фанатский проект по мотивам приключения Storm King’s Thunder. Вдохновлён <a href="https://github.com/LazyLuigi/BaroviAstra" target="_blank" rel="noopener">BaroviAstra</a> от LazyLuigi. География условная, между локациями есть переходы.</p>
+ <p class="credits">Фанатский проект по мотивам приключения Storm King’s Thunder. Вдохновлён <a href="https://github.com/LazyLuigi/BaroviAstra" target="_blank" rel="noopener">BaroviAstra</a> от LazyLuigi. Горизонтальный масштаб задан по линейке карты 3.1. Рельеф и застройка условные. Для западных островов использована врезка 3.13.</p>
  <p class="credits" lang="en">Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. © Wizards of the Coast LLC.</p>
 </dialog>
 <script src="render.js"></script>
 <script src="sound.js"></script>
+<script src="geography.js"></script>
+<script src="atlas.js"></script>
+<script src="music.js"></script>
+<script src="navigation.js"></script>
 <script src="flight.js"></script>
 </body></html>

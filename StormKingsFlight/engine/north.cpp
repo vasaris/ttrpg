@@ -133,7 +133,9 @@ float land(float x,float z){
  return h*sm(2.9f,13.f,q)*(id==4?.35f:.8f)+.08f*noise(x,z);
 }
 V ground(float x,float z){return {x,land(x,z),z};}
+bool openWorld=false;
 void mountains(int kind=0){
+ if(openWorld)return;
  for(int k=0;k<3;k++){
  int n=194,m=14;
  V prev[211],now[211];float start=(id==6||id==12||id==20?194:110)+k*82;
@@ -157,6 +159,7 @@ void mountains(int kind=0){
  }}
 }
 void floorland(V base,bool path=false){
+ if(openWorld)return;
  for(int j=-49;j<(id==20?179:121);j++)for(int i=-72;i<72;i++){
  float g=1.6f,x=i*g,z=j*g;V a=ground(x,z),b=ground(x+g,z),c=ground(x+g,z+g),d=ground(x,z+g);
  if(id==8&&abs(x)<7){for(auto v:{&a,&b,&c,&d})v->y=1+.6f*sinf(v->z*.15f)+v->x*v->x*.012f;} V col=base*(.94f+.24f*noise(x*.066f,z*.066f)+R(-.04,.04));
@@ -265,8 +268,9 @@ float info[80];
 int idx=0;
 void val(float a){info[idx++]=a;}
 void val(V a){val(a.x);val(a.y);val(a.z);}
+void centerDefault();
 EXPORT(load) float *load(int region,float length){
- id=region; dur=length;
+ openWorld=false;centerDefault();id=region; dur=length;
  seed=1;for(float &v:ns)v=R(-1,1);
  seed=id*239+88;nv=0;smokes.len=mills.len=lights.len=sprites.len=0;T=t=bank=flash=0;
  setup();scene();
@@ -322,21 +326,6 @@ EXPORT(event) int encounter(float age,unsigned salt,float x,float y,float z,floa
  idx=34;val(flash);val(sprites.len);val(lights.len);return nv-begin;
 }
 
-EXPORT(portal) int portal(float x,float y,float z,float clock){
- const int begin=nv;
- V p(x,y,z),a=X,b=Y,c(432,302,97);
- torus(p,a,b,4.75,.067,c,38);
- for(int i=0;i<12;i++){
-  const float phi=tau*i/12+.167*clock;
-  V u=a*cosf(phi)+b*sinf(phi),v=Z.cross(u);
-  V k=p+u*5.04f;
-  quad(k+v*.109,k+u*.32,k-v*.109,k-u*.32,c,1);
-  flare(k,c,1.26,.51f);
-  for(int j=0;j<2;j++){
-   float t=phi+clock*.14f+j*.16;
-   V q=p+(a*cosf(t)+b*sinf(t))*(4.12f+.39f*cosf(phi*4+clock+j));
-   flare(q,c,.73f,.43f);
-  }
- }
- idx=35;val(sprites.len);return nv-begin;
-}
+void centerDefault(){center={0,10,50};shadext=176;}
+#include "survey.h"
+#include "life.h"

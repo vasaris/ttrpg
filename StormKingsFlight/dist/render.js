@@ -18,14 +18,14 @@ function graphics(gl,g){
  const head='#version 300 es\nprecision highp float;\nprecision highp int;\n';
  const view=`
  uniform vec3 eye,fw,rt,up;
- uniform vec2 focal;
+ uniform vec2 focal,originXZ;
  uniform vec3 solar,mist,highSky,cloud,glare,seaColor;
- uniform float sea,scene,flash,t,cover,fog,storm;
+ uniform float sea,scene,flash,t,cover,fog,storm,clipNear,waterSpan;
  uniform sampler2D grain;
  float sat(float a){return clamp(a,0.,1.);}
  float wave(vec2 uv){return texture(grain,uv).r-.5;}
  vec3 project(vec3 p){vec3 a=p-eye;return vec3(dot(a,rt),dot(a,up),dot(a,fw));}
- vec4 lens(vec3 p){return vec4(p.xy*focal,1.00015*p.z-.136,p.z);}
+ vec4 lens(vec3 p){return vec4(p.xy*focal,p.z*(1.+clipNear/4000000.)-clipNear*2.,p.z);}
  vec3 tone(vec3 c){
    return mix(c,1.-.0208/max(c-.71,vec3(.143)),step(.855,c));
  }
@@ -60,8 +60,8 @@ function graphics(gl,g){
  }
  const screen=`out vec2 uv;void main(){vec2 a=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=a;gl_Position=vec4(a*2.-1.,0.,1.);}`;
  const shadow=`
- uniform vec3 lightX,lightY;
- vec3 shadowSpace(vec3 p){p-=vec3(0.,10.,50.);return vec3(dot(p,lightX)/101.,dot(p,lightY)/101.,-dot(p,solar)/370.);}
+ uniform vec3 lightX,lightY,focus; uniform float extent;
+ vec3 shadowSpace(vec3 p){p-=focus;return vec3(dot(p,lightX)/extent,dot(p,lightY)/extent,-dot(p,solar)/(extent*3.7));}
  `;
  const depth=program(view+shadow+`layout(location=0)in vec3 pos;void main(){gl_Position=vec4(shadowSpace(pos),1.);}`,`void main(){}`);
  const terrain=program(view+shadow+`
@@ -83,6 +83,12 @@ function graphics(gl,g){
   }
   float z=length(p-eye);
   vec3 c=base+key*occ;
+  if(z>94.){
+   vec2 world=p.xz+originXZ;
+   float pat=wave(world*.00000041)*.48+wave(world*.0000021)*.33+wave(world*.000011)*.22;
+   pat+=wave(world*.000071)*.18*(1.-smoothstep(9000.,39000.,z));
+   c*=1.+smoothstep(94.,680.,z)*pat;
+  }
   if(z<108.){
    vec2 q=p.xz+vec2(.6,-.88)*p.y;
    float a=wave(q*.0127)+.6*wave(q*.082);
@@ -104,7 +110,7 @@ function graphics(gl,g){
  in vec2 uv;out vec4 color;
  void main(){vec2 k=(uv*2.-1.)/focal;vec3 d=normalize(fw+rt*k.x+up*k.y);color=vec4(tone(sky(d)),1.);}`);
  const water=program(view+`out vec3 pos;void main(){
- vec2 a=vec2((gl_VertexID<<1)&2,gl_VertexID&2);pos=vec3((a.x-.5)*1590.,sea,(a.y-.5)*1590.);gl_Position=lens(project(pos));}`,view+air+`
+ vec2 a=vec2((gl_VertexID<<1)&2,gl_VertexID&2);pos=vec3(eye.x+(a.x-.5)*waterSpan,sea,eye.z+(a.y-.5)*waterSpan);gl_Position=lens(project(pos));}`,view+air+`
  in vec3 pos;uniform sampler2D reflected;uniform vec2 res;
  out vec4 color;
  void main(){
@@ -112,6 +118,10 @@ function graphics(gl,g){
   float n=wave(p*vec2(.008,.016)+t*vec2(-.009,.007));
   float l=wave(p*.005+t*.004);
   float z=distance(pos,eye);vec3 d=normalize(pos-eye);
+  float w=smoothstep(190.,2200.,z);
+  m=mix(m,wave((p+originXZ)*vec2(.000002,.000007)+t*.00004)*.48,w);
+  n=mix(n,wave((p+originXZ)*vec2(.0000004,.00000093)-t*.00002)*.82,w);
+  l=mix(l,wave((p+originXZ)*vec2(.000003,.000009)+t*.00007)*.78,w);
   vec2 uv=gl_FragCoord.xy/res+vec2(n*.49+m*.23,m+n*.71+l*.64)*(.014+storm*.051)*min(1.,28./z);
   vec3 mir=texture(reflected,clamp(uv,.001,.999)).rgb;
   vec3 s=reflect(d,vec3(0,1,0));
@@ -219,13 +229,15 @@ function graphics(gl,g){
   const p=prog;p.use();p.i('grain',0);p.v('solar',Sun);p.v('lightX',Lx);p.v('lightY',Ly);
   for(const [i,k] of ['mist','highSky','cloud','seaColor','glare'].entries())p.v(k,u.slice(3+3*i,6+3*i).map(v=>v/255));
   for(const [i,k] of ['fog','sea','storm','cover'].entries())p.f(k,u[18+i]);
-  p.f('scene',sceneId);
+  p.f('scene',sceneId);p.v2('originXZ',u[45],u[46]);
+   p.v('focus',u.slice(37,40));p.f('extent',u[40]*.5);
+   p.f('waterSpan',Math.max(5000,Math.min(6600000,u[41]*5)));
  }
  return {gpu:true,load(info,id){
    u=info;sceneId=id;base=g.count();Sun=Array.from(u.slice(0,3));Lx=norm(cross([0,1,0],Sun));Ly=cross(Sun,Lx);
    gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Uint8Array(g.memory.buffer,g.vertices(),base*20));
    for(const p of [depth,terrain,water,sky,effects,sprite])setup(p);
-   depthBuffer(2048,2048);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);depth.use();
+   const d=u[40]>520?512:1536;depthBuffer(d,d);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);depth.use();
    gl.bindVertexArray(basis);gl.drawArrays(gl.TRIANGLES,0,base);gl.bindVertexArray(null);
    terrain.use();terrain.i('depthMap',1);
    water.use();water.i('reflected',2);
@@ -246,7 +258,7 @@ function graphics(gl,g){
    if(animated)gl.bufferSubData(gl.ARRAY_BUFFER,base*20,new Uint8Array(g.memory.buffer,g.vertices()+base*20,animated*20));
    const params=(p,ref=false)=>{
     const flip=v=>ref?[v[0],-v[1],v[2]]:v;
-    p.use();p.f('t',time);p.f('flash',u[34]);p.v2('focal',scale*2,scale*2*w/h);
+    p.use();p.f('clipNear',Math.max(.066,Math.min(86,(y-u[44])*.00092)));p.f('t',time);p.f('flash',u[34]);p.v2('focal',scale*2,scale*2*w/h);
     p.v('rt',flip(right));p.v('up',flip(top));p.v('fw',flip(f));p.v('eye',[x,ref?2*u[19]-y:y,z]);
    };
    function paint(ref){
@@ -254,7 +266,7 @@ function graphics(gl,g){
     gl.enable(gl.DEPTH_TEST);params(terrain,ref);gl.bindVertexArray(basis);
     gl.drawArrays(gl.TRIANGLES,0,base+animated);gl.bindVertexArray(null);
    }
-   const wet=u[19]>-1000;
+   const wet=u[19]!==-5000&&y>u[19];
    if(wet&&sceneId!==14){refBuffer(w>>1,h>>1);paint(true)}
    frame(w,h);paint(false);
    if(wet){params(water);water.v2('res',w,h);gl.drawArrays(gl.TRIANGLES,0,3)}
