@@ -63,12 +63,22 @@ V fire(430,221,69),ice(117,323,401),wood=rgb(0x684634),dark=rgb(0x362430),stone=
 // Only built things glow by colour alone. Bright wheat, snow and cloud are still lit by the sky.
 int mat=0;float flex=0;
 struct Mat{int m;float f;Mat(int a,float b=0):m(mat),f(flex){mat=a;flex=b;}~Mat(){mat=m;flex=f;}};
-// A solid also says what it is made of, so the richest renderer can draw stone as stone and timber as timber.
-// The others ignore it. Colour decides unless a builder names the stuff.
+void tri(V a,V b,V c,V col,float emit=0){
+ if(nv>1199996)return;
+ bool lit=emit>0||((mat==0||mat>=5&&mat<=7)&&(col.x>275||col.y>275||col.z>275));
+ if(emit>0)col=col*emit;
+ unsigned u=compress(col)|unsigned(mat)<<24,v=(lit?255u:0u)|unsigned(sat(flex)*255)<<8;
+ geo[nv++]={a,u,v};geo[nv++]={b,u,v};geo[nv++]={c,u,v};
+}
+// A solid can also say what it is made of, so the richest renderer can draw stone as stone and timber as timber:
 // 1 plaster, 2 masonry, 3 timber, 4 clay tiles, 5 slates, 6 thatch, 7 rock, 8 metal, 9 snow, 10 plain.
-int surf=0;
-struct Surf{int s;Surf(int a):s(surf){surf=a;}~Surf(){surf=s;}};
-inline int madeOf(V c){
+// It sits in a spare byte of the key and nobody else reads it. None of this is done while triangles are laid down:
+// the land is rebuilt under the camera many times a minute, and that loop has to cost what it always did.
+// A builder that knows the stuff names it for everything solid laid down in its scope, when the scope closes.
+struct Surf{int from,kind;Surf(int k):from(nv),kind(k){}~Surf(){
+ if(kind)for(int i=from;i<nv;i++)if(!(geo[i].diffuse>>24)&&!(geo[i].key&0xff00ff))geo[i].key|=unsigned(kind)<<16;}};
+inline int roofing(V c){return c.z>=c.x&&c.x>200?9:c.x>c.z*1.5f?4:5;}
+unsigned madeOf(V c){
  float hi=max(c.x,max(c.y,c.z)),lo=min(c.x,min(c.y,c.z)),s=(hi-lo)/(hi+1);
  if(hi>222&&s<.17f)return c.z>=c.x?9:1;           // cold white is snow, warm white is limewash
  if(s<.2f||(c.z>=c.x&&s<.4f&&hi<130))return 2;      // grey and slate blue
@@ -79,14 +89,14 @@ inline int madeOf(V c){
  }
  return hi<78?3:10;                                  // near-black trim reads as tarred wood
 }
-inline int roofing(V c){return c.z>=c.x&&c.x>200?9:c.x>c.z*1.5f?4:5;}
-void tri(V a,V b,V c,V col,float emit=0){
- if(nv>1199996)return;
- bool lit=emit>0||((mat==0||mat>=5&&mat<=7)&&(col.x>275||col.y>275||col.z>275));
- unsigned made=mat||lit?0:surf?surf:madeOf(col);
- if(emit>0)col=col*emit;
- unsigned u=compress(col)|unsigned(mat)<<24,v=(lit?255u:0u)|unsigned(sat(flex)*255)<<8|made<<16;
- geo[nv++]={a,u,v};geo[nv++]={b,u,v};geo[nv++]={c,u,v};
+// The rest is told by its colour, and only when a renderer asks for it, over the vertices it is about to take.
+EXPORT(dress) void dress(int from,int count){
+ for(int i=from;i+2<from+count&&i+2<1200000;i+=3){
+  unsigned c=geo[i].diffuse;
+  if(c>>24||geo[i].key&0xff00ff)continue;
+  unsigned k=madeOf(V((c&255)*2.f,(c>>8&255)*2.f,(c>>16&255)*2.f))<<16;
+  geo[i].key|=k;geo[i+1].key|=k;geo[i+2].key|=k;
+ }
 }
 void quad(V a,V b,V c,V d,V col,float e=0){tri(a,b,c,col,e);tri(a,c,d,col,e);}
 void box(V p,V h,V col,float yaw=0){

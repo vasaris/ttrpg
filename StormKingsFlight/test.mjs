@@ -159,6 +159,11 @@ assert.ok(maxGeometry<1199996);
  g.stage(0xffffffff);g.anchor(N.coords[s][0],N.coords[s][1],y,s);
  g.landscape(p[0]-N.coords[s][0],p[1]-y,p[2]-N.coords[s][1],nav.sceneTime(s),0);
  const n=g.count(),v=new DataView(g.memory.buffer,g.vertices(),n*20),made=Array(11).fill(0);
+ // Builders name roofs and rock as they go. Everything else is told by colour only when a renderer asks.
+ let named=0,solid=0;
+ for(let i=0;i<n;i+=3)if(!(v.getUint32(i*20+12,true)>>>24)&&!(v.getUint32(i*20+16,true)&255)){solid++;if(v.getUint32(i*20+16,true)>>>16&255)named++}
+ assert.ok(named>500&&named<solid/2,'named '+named+' of '+solid);
+ g.dress(0,n);g.dress(0,n);
  for(let i=0;i<n;i+=3){
   const paint=v.getUint32(i*20+12,true),key=v.getUint32(i*20+16,true),k=key>>>16&255;
   assert.ok(k<=10&&key>>>24===0,'unknown stuff '+k);
