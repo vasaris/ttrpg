@@ -131,7 +131,8 @@ void strongholds(){
 void flyLords(){
  if(id==11){
  cam=curve({5,3,0},{-9,1,30},{-1,12,32},{26,28,35},t);look={-2*cosf(t*7),7+10*t,25+36*t};bank=.13*sinf(t*7);
- for(int i=0;i<4;i++)actor({-21.f+i*13+T,12.62f,52},pi/2,3.6,wood,T*1.72+i,3);
+ for(int i=0;i<4;i++)actor({-21.f+i*13+T,12.62f,52},pi/2,3.6,wood,T*1.72+i,8);
+ lady=true;actor({0,12.62f,57.4f},pi,5.6f,rgb(0x7a5a3a),.3f+.2f*sinf(T*.6f),8);lady=false;tag({0,24.1f,57.4f},12);
  for(int i=0;i<10;i++)actor({-11.f+i*2.43f,12.62f,49},pi,.78,red,T+i,4);
  birds({22-4*T,15,54},13);
  }
@@ -139,19 +140,20 @@ void flyLords(){
  cam=curve({0,4,-4},{-3,1,48},{3,7,71},{0,20,112},t);
  look={-1.87f*sinf(t*14),5+15*sq(t),cam.z+18};bank=.188f*sinf(t*11);
  birds({16-T*5,9+T,68},4,2.34,wood*.67f);
- for(int j=0;j<4;j++)actor({3.86f,1.04f,50.f+12*j-T*1.04f},pi,3.56,stone,T*1.5+j,3);
+ for(int j=0;j<4;j++){V q(3.86f,1.04f,50.f+12*j-T*1.04f);lady=!j;actor(q,pi,3.56,stone,T*1.5+j,7);lady=false;if(!j)tag(q+Y*7.2f,13);}
  }
  if(id==13){
  cam=curve({-2,3,-13},{17,1,24},{8,9,60},{-4,27,97},t);
  look=curve({-5,6,29},{-14,10,58},{0,9,86},{5,12,131},t);bank=-.119*sinf(t*6.29);
  dragon({35-8.1f*T,11.9f+1.44f*cosf(t*9),78-T*2},-1.95,.99,snow,T*2.56);
  for(int j=0;j<5;j++)actor({-12.f+j,3.32f,53.f-j*.94f},.44,1.36,black,T+j,1);
+ tag({-12,6.3f,53},14);
  birds({32-6*T,11,114},13,.74,snow);
  }
  if(id==14){
  cam=curve({-6,6,-3},{10,5,31},{-8,10,47},{5,29,59},t);look={-3.1f*sinf(8*t),7+26*sq(t),22+64*t};bank=.134*sinf(t*7);
  for(int j=1;j<4;j++)for(int k:{-1,1}){
- V q(k*8.f,3.36f,22*j);actor(q,-1.64*k,4.61,black,T*1.7+j,2);flare(q+Y*3,fire,8,.48);
+ V q(k*8.f,3.36f,22*j);actor(q,-1.64*k,4.61,black,T*1.7+j,2);flare(q+Y*3,fire,8,.48);if(j==1&&k==1)tag(q+Y*9.4f,15);
  V m=q+X*k*9+Y*13-Z*6;torus(m,X,Y,5,.54,wood,26);
  for(int i=0;i<12;i++){float a=i*tau/12+T*.46;V b=X*cosf(a)+Y*sinf(a);
  line(m,m+b*5.8,.24,dark);rod(m+b*4.93,m+b*5.97,.58,.48,wood);}}
@@ -161,6 +163,7 @@ void flyLords(){
  cam=curve({-69,20,-21},{-107,34,46},{-66,62,182},{61,71,124},t);look={0,32+7*t,75};bank=-.18*sinf(t*5);
  birds({-42+T*9,31+T*1.46f,27+T*5},9,1.61,white);
  for(int j=0;j<8;j++){float a=j*tau/8;banner(rad(a,27,36+7*cosf(a))+Z*75,red,1.58);}
+ lady=true;actor({0,19.35f,50},pi,5.4f,rgb(0x8ea4d6),.3f+.2f*sinf(T*.5f),5);lady=false;tag({0,30.3f,50},16);
  }
 }
 #include "final.h"

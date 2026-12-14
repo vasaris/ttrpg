@@ -179,34 +179,54 @@ void moveEarly(){
  }
  if(id==1){
  cam={.72f*sinf(t*7),2.64f+.33f*cosf(t*8)+12.3f*sm(.51,1.11,t),z};look={-1.81f*sinf(t*6),3+12*sm(.46,1,t),z+21};bank=.07f*sinf(9*t);
+ if(staged(1)){
  for(int i=0;i<6;i++)actor({(i%2?1:-1)*2.61f+.61f*sinf(T+i),.05f,60.f+i*3-T*2},pi,.68,rgb(0x635637),i+T*8,4);
  for(int i=0;i<4;i++){float h=39-1.94*sq(max(.0f,T-1.51f-i*.82f));V p={i%2?-15.f:17.f,h,70.f+i*6};
  if(h>0)rock(p,V(2.17),stone);else fogroll(V(p.x,1,p.z),7,haze,6,.35f);}
+ }else{
+ // Before the stones fell: villagers in the street, the lady of the keep and the innkeeper.
+ for(int i=0;i<9;i++){float z=42+fmodf(i*9.3f+(i%2?T:-T)*.9f+300,44.f);actor({(i%2?1:-1)*(2.3f+.4f*sinf(i*2.f)),.05f,z},i%2?0:pi,.94f+.03f*(i%3),i%3?rgb(0x5f6e4a):red,T*5+i);}
+ lady=true;actor({-1.6f,.05f,37},pi,1,rgb(0x6a3f7a),.2f);lady=false;tag({-1.6f,2.2f,37},22);
+ actor({1.9f,.05f,38.5f},pi,.8f,rgb(0x7a5a33),.2f,11);tag({1.9f,1.95f,38.5f},23);
+ }
  birds({T*4-30,13,83},17,.83);for(int i:{-1,1})banner({i*7.f,8,30},red,1.66);
  }
  if(id==2){
  cam=curve({-35,10,-17},{-31,23,25},{-40,33,82},{21,52,115},t);look={0,25+9*t,66};bank=-.17*sinf(t*7);
+ actor({-12,9.6f,56},pi*.85f,5.2f,rgb(0x5d6fb0),.4f+.2f*sinf(T*.5f),5);tag({-12,20.2f,56},0);
  birds({-32+T*6,24+T,45},6,2.4,white*.74f);
  }
  if(id==3){
  cam=curve({-12,2,-10},{7,3,26},{-4,3,38},{2,11,72},t);
  look=curve({-5,5,15},{1,4,38},{-3,4,50},{3,8,93},t);bank=.111*cosf(9*t);
+ if(staged(3)){
  for(int i=0;i<5;i++)actor({(i%2?-1:1)*(6.f+3*i),0,30.f+i*3+T*.72f},pi+i*.48,4.26,slate,T*1.54+i,1);
+ tag({6,8.6f,30+T*.72f},1);
  for(int j=0;j<8;j++)beast({-11.f+j*3.7f,0,29.f-j*1.7f-T*1.28f},2.7,1.47,snow,T*6+j,false);
+ }
+ actor({-2.6f,0,53},pi,1,rgb(0x3d4a6a),.2f);tag({-2.6f,2.15f,53},2);
+ actor({2.3f,0,52.4f},pi,.8f,rgb(0x7a4a2a),.2f,11);tag({2.3f,1.9f,52.4f},3);
+ lady=true;actor({.2f,0,56},pi,.97f,rgb(0x8a2f3a),.2f);lady=false;tag({.2f,2.1f,56},4);
  for(int j=0;j<17;j++)actor({R(-4,4),0,57+R(0,22)+T},0,.99,j%2?red:slate,T*5+j);
  }
  if(id==4){
  float x=road(z);cam={x+sm(.29,1,t)*3.5f,2.14f+9.3f*sm(.18,.83,t),z};look={road(z+17)-3+sm(.35,1,t)*6,2.81f+4*t,z+19};bank=-.19f*sinf(t*6);
  for(int j=0;j<13;j++)beast({R(5.6,17),.2,R(13,43)},R(-2,2),1.21,j%2?white:wood,j+T*1.1,true);
  for(int i=0;i<9;i++){float q=13+i*5+T;actor({road(q)-1.8f,.07,q},.04,.95,i%2?red:rgb(0x44706d),T*5+i);}
- actor({-10,0,64-T},pi,3.72,rgb(0x8e5640),T*2,3);birds({28-T*6,11,57},20,.61);
+ if(staged(4))actor({-10,0,64-T},pi,3.72,rgb(0x8e5640),T*2,8);birds({28-T*6,11,57},20,.61);
+ treant({-7,0,96},pi*.9f,1.15f,.3f*sinf(T*.6f));tag({-7,9,96},5);
+ lady=true;actor({3,0,99},pi,1,rgb(0x3a4f8a),.2f);lady=false;tag({3,2.15f,99},6);actor({5.2f,0,101},pi,1.04f,rgb(0x8a6a3a),.2f);tag({5.2f,2.2f,101},7);
  }
  if(id==5){
  cam={1.5f*sinf(6*t),2.55f+6*sm(.36,.93,t),z};look={-3*sinf(6*t),3.41f+2.9f*t,z+16};bank=.125*sinf(8*t);
- for(int j=0;j<36;j++){
+ lady=true;actor({-1.7f,.03f,69},pi,1,rgb(0x2f5a8a),.2f);lady=false;tag({-1.7f,2.15f,69},8);
+ actor({1.9f,.03f,71},pi,1.02f,rgb(0x8a3a2a),.2f);tag({1.9f,2.2f,71},9);
+ lady=true;actor({.3f,.03f,75},pi,.98f,rgb(0x5a6a3a),.2f);lady=false;tag({.3f,2.1f,75},10);
+ if(!staged(5))for(int j=0;j<18;j++){float z=22+fmodf(R(0,84)+(j%2?T:-T)*1.1f+840,84.f);actor({(j%2?1:-1)*R(1.3,3.7),.03,z},j%2?0:pi,R(.79,1.04),j%3?slate:red,T*5+j);}
+ else for(int j=0;j<36;j++){
  float u=R(22,106)-T*2.56;actor({(j%2?1:-1)*R(1.3,3.7),.03,u},pi,R(.79,1.04),j%2?red:slate,T*9+j);}
- for(int i=0;i<3;i++)actor({i%2?-3.95f:4.2f,0,48.f+i*18-T*.68f},pi,4.15,black,T*2+i,2);
- for(int j=0;j<5;j++){
+ if(staged(5))for(int i=0;i<3;i++)actor({i%2?-3.95f:4.2f,0,48.f+i*18-T*.68f},pi,4.15,black,T*2+i,2);
+ if(staged(5))for(int j=0;j<5;j++){
  V p((j%2?1:-1)*6.7f,1.2f,24.f+j*13);
  plume(p+Y*3,2.6);
  lamp(p,V(262,72,11),11);

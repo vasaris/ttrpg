@@ -1,11 +1,12 @@
 'use strict';
-function createAtlas(g,loc,nav,actions){
+function createAtlas(g,loc,nav,actions,world){
  const $=id=>document.getElementById(id), N=North;
  const canvas=$('atlasMap'), box=$('mapBox'),list=$('catalogList'),query=$('query');
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const [x0,y0,x1,y1]=N.bounds;
  let w,h,scale,homeScale,cx=0,cy=0,last=null,selection,mouse=null,pins=[],pos,live,focus=-1;
- let safe,base,hover=-1;
+ let safe,base,hover=-1,herd=[],picked=null,life=true;
+ const tones={road:'#f6dc9c',giant:'#ff9a61',dragon:'#ff5a4a',castle:'#e9f2ff',ship:'#a7dcf5',ally:'#8fc3ff',foe:'#d59cff',folk:'#c9d79a',wild:'#9fd08d'};
  const names=['Ориентир','Поселение','Город','Крепость','Святилище','Привал'];
  const terrain=new Float32Array(g.memory.buffer,g.topography(),690*320*4);
  const rad=Math.PI*2;
@@ -86,6 +87,18 @@ function createAtlas(g,loc,nav,actions){
   const grid=scale<1?200:scale<3?50:20;
   for(let i=x0;i<x1;i+=grid){let [x]=px(i,0);c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}
   for(let j=y0;j<y1;j+=grid){let [,y]=px(0,j);c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
+  // The living world: an arrow for everything that travels, pointing the way it goes.
+  herd=[];
+  if(world&&life)for(const e of world.all){
+   const family=world.kinds[e.kind][2],major=family==='giant'||family==='dragon'||family==='castle';
+   if(!major&&scale<1.05&&e!==selection.being)continue;
+   const [x,y]=px(...N.sheet([e.x,e.z]));if(x<-9||y<-9||x>w+9||y>h+9)continue;
+   const r=major?5.2:3.5;
+   c.save();c.translate(x,y);c.lineWidth=1.2;c.strokeStyle='#0c1c26';c.fillStyle=tones[family];
+   if(family==='castle'){c.beginPath();c.arc(0,0,r,0,rad);c.fill();c.stroke();c.beginPath();c.arc(0,0,r+3,0,rad);c.strokeStyle='#e9f2ff88';c.stroke()}
+   else{c.rotate(e.yaw);c.beginPath();c.moveTo(0,-r*1.35);c.lineTo(-r*.8,r*.85);c.lineTo(0,r*.4);c.lineTo(r*.8,r*.85);c.closePath();c.fill();c.stroke()}
+   c.restore();herd.push([x,y,e]);
+  }
   const used=[[0,0,w<500?205:310,w<500?64:88],[w-48,h-183,w,h],[0,h-51,158,h]];
   function label(text,x,y,size,color,align='center',force=false,italic=false){
    c.font=(italic?'italic ':'')+size+'px Georgia,serif';
@@ -126,7 +139,7 @@ function createAtlas(g,loc,nav,actions){
   }
   const [xx,yy]=px(...chart);c.lineWidth=1.7;
   dot(c,xx,yy,11,'#ffba351e','#ffe8a2');dot(c,xx,yy,14,null,'#fcdb8e6e');
-  if(selection.i===-1)dot(c,xx,yy,4,'#ffe08b');
+  if(selection.i<0)dot(c,xx,yy,4,'#ffe08b');
   const [px1,py1]=px(...here());needle(c,px1,py1,pos[3],10);
   const miles=[.5,1,2,5,10,20,50,100,200,500].filter(k=>k*N.mile/N.U*scale<Math.min(w*.3,142)).pop()||.5;
   $('scaleBar').style.width=(miles*N.mile/N.U*scale)+'px';$('scaleBar').textContent=miles+' mi · '+format(miles*N.mile);
@@ -148,7 +161,9 @@ function createAtlas(g,loc,nav,actions){
   const i=selection.i;
   $('pinName').textContent=selection.name;
   const m=dist(selection.p);
-  $('pinType').textContent=i<0?'Своя точка':i<22?'Большой тур  •  '+String(i+1).padStart(2,'0'):names[N.extra[i-22][4]];
+  $('pinType').textContent=i===-2?'Живой мир':i<0?'Своя точка':i<22?'Большой тур  •  '+String(i+1).padStart(2,'0'):names[N.extra[i-22][4]];
+  const story=i>=0&&i<22?Saga.at(i,safe)[0]:null,seat=i>=22?Saga.rulers[N.extra[i-22][1]]:null;
+  $('pinNote').textContent=i===-2?world.describe(selection.being).detail:story?'Глава '+story.ch+' · '+story.name:seat?'Правит '+seat:'';
   $('pinDistance').textContent=(m<.8?'Вы здесь':format(m)+'  ·  '+(m/N.mile).toLocaleString('ru',{maximumFractionDigits:1})+' mi')+(i===16?'  ·  −914 м':i===15?'  ·  +1 609 м':'');
   $('teleport').disabled=false;
   $('autofly').disabled=nav.dist(pos,selection.p)<2;
@@ -183,10 +198,12 @@ function createAtlas(g,loc,nav,actions){
  $('teleport').onclick=()=>send('jump');$('autofly').onclick=()=>send('pilot');$('mark').onclick=()=>send('pin');
  $('zoomIn').onclick=()=>zoom(1.65);$('zoomOut').onclick=()=>zoom(.61);$('fit').onclick=()=>fit(true);
  $('locate').onclick=()=>{[cx,cy]=here();scale=Math.max(scale,2.45);draw()};
+ $('lifeToggle').onclick=e=>{life=!life;e.currentTarget.setAttribute('aria-pressed',String(life));draw()};
  const position=e=>{const b=canvas.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]};
  function find(x,y){
   let best=14,id=-1;
   for(let [a,b,i] of pins){let d=Math.hypot(a-x,b-y);if(d<best){best=d;id=i}}
+  if(id<0){best=12;for(const [a,b,e] of herd){const d=Math.hypot(a-x,b-y);if(d<best){best=d;id=-2;picked=e}}}
   return id;
  }
  canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),...position(e))};
@@ -211,7 +228,7 @@ function createAtlas(g,loc,nav,actions){
     hover=-1;draw();
    }
   }else{
-   hover=find(x,y);canvas.style.cursor=hover>=0?'pointer':'crosshair';
+   hover=find(x,y);canvas.style.cursor=hover!==-1?'pointer':'crosshair';
    if(lastHover!==hover)draw();
   }
  };
@@ -220,6 +237,7 @@ function createAtlas(g,loc,nav,actions){
   if(!start||start.drag)return;
   const [x,y]=position(e),i=find(x,y);
   if(i>=0){choose(i,false);return}
+  if(i===-2){selection={i:-2,p:world.vantage(picked),name:world.describe(picked).name,being:picked};update();return}
   const [a,b]=units(x,y);if(a<x0||a>x1||b<y0||b>y1)return;
   const [X,Z]=N.metres([a,b]);
   selection={i:-1,p:[X,Math.max(0,g.relief(a,b))+78,Z,0,-.21,0],name:'Метка на карте'};
@@ -247,6 +265,10 @@ function createAtlas(g,loc,nav,actions){
   for(let i=0;i<loc.length;i++)if(N.enabled(i,s)){
    const [x,y]=N.spots[i];dot(c,(x-a)*factor,(y-b)*factor,i<22?3.35:2.1,i<22?'#fbd788':'#faf2dc','#152727');
   }
+  if(world)for(const e of world.all){
+   const [x,y]=N.sheet([e.x,e.z]),u=(x-a)*factor,v=(y-b)*factor;
+   if(u*u+v*v<4700)dot(c,u,v,world.kinds[e.kind][2]==='road'?1.3:2,tones[world.kinds[e.kind][2]],'#10202a');
+  }
   if(target){
    const [x,y]=N.sheet([target.p[0],target.p[2]]);const f=Math.min(factor,57/Math.max(.001,Math.hypot(x-a,y-b)));
    c.setLineDash([3,3]);c.beginPath();c.moveTo(0,0);c.lineTo((x-a)*f,(y-b)*f);c.strokeStyle='#fff3b7';c.stroke();c.setLineDash([]);
@@ -254,5 +276,5 @@ function createAtlas(g,loc,nav,actions){
   }
   needle(c,0,0,cam[3],8);c.textAlign='center';c.font='bold 12px Georgia';c.fillStyle='white';c.fillText('С',0,-52);
  }
- return {open,radar};
+ return {open,radar,pick:i=>choose(i)};
 }

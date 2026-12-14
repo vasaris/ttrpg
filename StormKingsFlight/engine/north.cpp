@@ -50,6 +50,10 @@ float fog,sea=-5000,storm=0,flash=0,glow=1,cover=.04f,tex=1,scat=1,shad=1,expGai
 struct Sprite{V p,c;float size,alpha;int type;};List<Sprite,5200> sprites;
 void flare(V p,V c,float s,float a=.5,int type=0){sprites.push_back({p,c,s,a,type});}
 float dusk=0; // 0 by day, 1 at night; lamps and windows follow it
+// Named figures leave a tag above their heads. The page turns tags into labels.
+struct Tag{V p;float id;};List<Tag,40> tags;
+void tag(V p,int id){tags.push_back({p,float(id)});}
+bool lady=false;
 struct Lamp{V p,c;float r;};List<Lamp,256> lights;
 void lamp(V p,V c,float r){lights.push_back({p,c,r});}
 V fire(430,221,69),ice(117,323,401),wood=rgb(0x684634),dark=rgb(0x362430),stone=rgb(0xb4ac9f),gold=rgb(0xe9b658),white=rgb(0xefe7ce),red=rgb(0xb73626),slate=rgb(0x414460),black=rgb(0x202335),snow=rgb(0xf1fafc);
@@ -118,7 +122,7 @@ void setup(){
  if(id==6){sea=0;cover=-.08;dir=V(.96,.85,.61);cloud=V(248,241,222);}
  break;}
  case 4:fx=4;mass=.22;haze=V(251,209,143);sun=V(.34,.31,1).unit();fog=.0064;break;
- case 5:case 21:sun=V(-.4,.29,1).unit();amb=V(.44,.36,.4);dir=V(.93,.47,.23);high=V(43,26,52);haze=V(218,106,64);cloud=V(100,53,61);cover=.1;glare=V(437,151,52);fx=3;mass=.47;fog=.0086f;break;
+ case 5:case 21:if(id==5&&!staged(5))break;sun=V(-.4,.29,1).unit();amb=V(.44,.36,.4);dir=V(.93,.47,.23);high=V(43,26,52);haze=V(218,106,64);cloud=V(100,53,61);cover=.1;glare=V(437,151,52);fx=3;mass=.47;fog=.0086f;break;
  case 7:sun=V(.36,.32,1).unit();amb=V(.33,.42,.53);dir=V(.68,.69,.34);haze=V(132,168,149);high=V(24,51,76);cloud=V(107,134,154);glare=V(242,209,103);fog=.012;fx=4;scat=2;break;
  case 9:case 14:case 16:case 17:{
  bool warm=id==14;amb=warm?V(.54,.23,.19):V(.24,.4,.59);dir=warm?V(.7,.21,.1):V(.16,.38,.55);
@@ -245,10 +249,14 @@ void actor(V p,float yaw,float s,V cloak,float phase,int kind=0){
  Mat hide(4);
  V a=X.rot(yaw)*s,b=Y*s,d=Z.rot(yaw)*s;
  auto v=[&](float x,float y,float z){return p+a*x+b*y+d*z;};
- float step=sinf(phase),bounce=.036f*abs(step);V skin=kind==1?rgb(0x7199b5):kind==2?rgb(0x664445):kind==3?rgb(0x9d9189):kind==4?rgb(0x91a14c):rgb(0xe7ab76);
- V cap=kind==1?snow:kind==2?black:kind==3?stone:cloak;
- V hair=kind==1?white:kind==2?rgb(0xe14f18):wood*.55f;
- float wide=kind?.3f:.214f;V chest=v(0,1.2f+bounce,0),head=v(0,1.652f+bounce,.028);
+ // 0 human, 1 frost giant, 2 fire giant, 3 stone statue, 4 goblin, 5 cloud giant, 6 storm giant,
+ // 7 stone giant, 8 hill giant, 9 orc, 10 ogre, 11 dwarf, 12 elf, 13 yeti, 14 troll
+ static const int skins[]={0xe7ab76,0x7199b5,0x664445,0x9d9189,0x91a14c,0xc7d6ec,0x9486c8,0x8a8d95,0xc0946a,0x71805c,0xb7a55c,0xdca27a,0xecc9a2,0xe6edf2,0x5f7d55};
+ float step=sinf(phase),bounce=.036f*abs(step);V skin=rgb(skins[kind]);
+ const bool big=kind!=0&&kind!=12;
+ V cap=kind==1?snow:kind==2?black:kind==3||kind==7?stone:kind==13?white:cloak;
+ V hair=kind==1||kind==5||kind==13?white:kind==2?rgb(0xe14f18):kind==6?rgb(0x2d3566):kind==12?gold:wood*.55f;
+ float wide=!big?.214f:kind==8||kind==10?.37f:kind==7||kind==14?.25f:kind==11?.29f:.3f;V chest=v(0,1.2f+bounce,0),head=v(0,1.652f+bounce,.028);
  for(int k:{-1,1}){
  V foot=v(.132f*k,.096f+.09f*max(0.f,k*cosf(phase)),k*step*.25f);
  V knee=mix(foot,v(.12f*k,.86f,0),.52f)+d*.09f;
@@ -256,8 +264,8 @@ void actor(V p,float yaw,float s,V cloak,float phase,int kind=0){
  rod(knee,v(.12f*k,.91f,0),.109f*s,.138f*s,cloak*.68f,6);
  box(foot+d*.048f,V(.175f,.147f,.276f)*s,dark,yaw);
  V shoulder=chest+a*(k*wide)+b*.18f,elbow=shoulder+a*(k*.091f)-b*.289f-d*(k*.14f*step),hand=elbow+d*(.098f-k*.14f*step)-b*.265f;
- rod(shoulder,elbow,s*(kind?.157f:.11f),s*.092f,cloak,6);rod(elbow,hand,.089f*s,.071f*s,kind?skin:cloak*.8f,6);
- orb(hand,V(.077,.098,.078)*s,skin,5,3);orb(shoulder,V(kind?.212:.134,.145,.148)*s,cap,6,3,yaw);
+ rod(shoulder,elbow,s*(big?.157f:.11f),s*.092f,cloak,6);rod(elbow,hand,.089f*s,.071f*s,big?skin:cloak*.8f,6);
+ orb(hand,V(.077,.098,.078)*s,skin,5,3);orb(shoulder,V(big?.212:.134,.145,.148)*s,cap,6,3,yaw);
  if(kind==1||kind==2){V e=head+a*k*.184f;rod(e,e+a*k*.184f+b*.067f,s*.062f,s*.063f,gold);rod(e+a*k*.184f+b*.067f,e+a*k*.252f+b*.26f,s*.068f,0,white);}
  if(kind==4)rod(head,head+a*k*.38f+b*.17f,.125f*s,0,skin,6);
  }
@@ -266,9 +274,12 @@ void actor(V p,float yaw,float s,V cloak,float phase,int kind=0){
  box(chest+d*wide*1.16-b*.17,V(.098,.092,.027)*s,gold,yaw);
  orb(head,V(.16,.203,.172)*s,skin,7,4,yaw);
  orb(head+b*.088f-d*.048f,V(.194,.164,.186)*s,cap,8,4,yaw);
- if(kind!=4)rod(head+d*.112f-b*.07f,head+d*.187f-b*(kind?.416f:.17f),.141f*s,0,hair,8);
+ if(lady)rod(head-d*.1f+b*.06f,head-d*.26f-b*.62f,.17f*s,.06f*s,hair,7);
+ else if(kind!=4&&kind!=7&&kind!=9&&kind!=10&&kind!=14)rod(head+d*.112f-b*.07f,head+d*.187f-b*(big?.416f:.17f),.141f*s,0,hair,8);
+ if(kind==8||kind==10)orb(v(0,.98f,.1f),V(wide*1.22f,.3f,wide*1.2f)*s,cloak*.9f,8,5,yaw);
+ if(kind==9||kind==10||kind==14)for(int k:{-1,1})rod(head+d*.15f+a*k*.06f-b*.09f,head+d*.19f+a*k*.07f+b*.01f,.03f*s,0,white,4);
  for(int k:{-1,1})box(head+d*.16f+a*(.065f*k),V(.046,.023,.027)*s,kind==2?fire:black,yaw);
- if(kind==0||kind==1)for(int j=0;j<6;j++){float l=j/3.f-1,u=l+1/3.f;auto tail=[&](float x){return v(x*.34f,.47f+.041f*sinf(5*x+phase),-.34f-.1f*cosf(x*2.8f+phase));};quad(chest+a*(l*wide)+b*.19f-d*.136f,chest+a*(u*wide)+b*.19f-d*.136f,tail(u),tail(l),cloak*.98f);}
+ if(kind==0||kind==1||kind==5||kind==6||kind==12)for(int j=0;j<6;j++){float l=j/3.f-1,u=l+1/3.f;auto tail=[&](float x){return v(x*.34f,.47f+.041f*sinf(5*x+phase),-.34f-.1f*cosf(x*2.8f+phase));};quad(chest+a*(l*wide)+b*.19f-d*.136f,chest+a*(u*wide)+b*.19f-d*.136f,tail(u),tail(l),cloak*.98f);}
  flare(p+Y*.041,V(26,18,28),.59f*s,.49f,1);
 }
 void birds(V p,int n,float scale=1,V col=black){
@@ -281,6 +292,7 @@ void birds(V p,int n,float scale=1,V col=black){
  }
 }
 
+#include "beasts.h"
 #include "world.h"
 int baseCount,nsprites,nlights;
 float info[80];
@@ -348,3 +360,4 @@ EXPORT(event) int encounter(float age,unsigned salt,float x,float y,float z,floa
 void centerDefault(){center={0,10,50};shadext=176;}
 #include "survey.h"
 #include "life.h"
+#include "herd.h"

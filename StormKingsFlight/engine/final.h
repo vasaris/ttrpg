@@ -34,7 +34,7 @@ void undersea(){
  rod(p,q,r*.102,r*.083,c,5);rod(q,q+Y*r*.53,r*.085,r*.041,c,5);rod(mix(q,p,.39f),q+X*r*.43,r*.061,0,c,5);}}
  else rock(p,V(r),rgb(0x335e77));
  }
- for(int i=0;i<5;i++){V q(-6+i*3.f,0,69.f+i*1.1f);actor(q,pi,4.61,i%2?gold:rgb(0x4c839d),0,1);}
+ for(int i=0;i<5;i++){V q(-6+i*3.f,0,69.f+i*1.1f);lady=i>0&&i<4;actor(q,pi,4.61,i%2?gold:rgb(0x4c839d),0,6);lady=false;}
 }
 void fish(V p,float a,float s,V c){
  V d=Z.rot(a)*s;orb(p,V(.23,.49,1)*s,c,6,4,a);
@@ -168,6 +168,7 @@ void flyEnd(){
  float a=i%2?-1:1;V q={a*(T*4-21)+R(-9,9),R(6,12)+sinf(T+i),R(26,54)+a*11};
  fish(q,a*1.49f+.27f*sinf(T*5+i),R(.22,.66),i%3?gold:rgb(0x559ddb));}
  for(int j=0;j<4;j++){V p(24-T*6+j*9,17+1.64f*sinf(j+T),54+j*7);fish(p,-1.86,3.21,slate);}
+ tag({-3,9.5f,70.1f},18);tag({0,9.9f,71.2f},17);tag({3,9.5f,72.3f},19);
  for(int j=0;j<8;j++){V p(-8+j*4.f,29,49+j);for(int i=0;i<18;i++)flare(p-Y*i+X*(i*.41f+sinf(T+j)),V(49,177,194),3.6,.041f);}
  }
  if(id==17){
@@ -189,7 +190,7 @@ void flyEnd(){
  look={1,12-4*sinf(6*t),71};bank=.163*cosf(t*8);
  for(int j=0;j<7;j++){float a=tau*j/7;
  kraken(rad(a,28)+Z*73,j%2?1:-1,(14+7*sinf(j*5+T*1.32))*sm(j*.6,j*.6+1.9,T),j);}
- thunder(.21,{-21,0,107});thunder(3.94,{-9,0,95});thunder(7.14,{-41,0,71});
+ thunder(.21,{-21,0,107});thunder(3.94,{-9,0,95});thunder(7.14,{-41,0,71});tag({0,19,73},20);
  }
  if(id==20){
  cam=curve({-4,19,-5},{12,22,35},{-12,14,81},{5,35,131},t);look={-5*sinf(t*9),11+4*sinf(t*8),cam.z+29};bank=.19*sinf(7*t);
@@ -202,7 +203,7 @@ void flyEnd(){
  V q=curve({39,35,120},{-36,29,60},{-4,22,57},{16,46,127},t);
  q+=Y*(2.31f*sinf(T*1.81));
  V d=curve({39,35,120},{-36,29,60},{-4,22,57},{16,46,127},t+.01f)-q;
- dragon(q,atan2f(d.x,d.z),1.99,V(35,107,241),T*2.33);
+ dragon(q,atan2f(d.x,d.z),1.99,V(35,107,241),T*2.33);tag(q+Y*6,21);
  thunder(1.99,{-31,1,137});thunder(6.75,{11,4,67});thunder(10.43,{35,1,31});
  }
 }

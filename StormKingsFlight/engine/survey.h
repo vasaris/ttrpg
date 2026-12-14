@@ -631,7 +631,7 @@ EXPORT(clock) float* clock(float hour,float phase,float gloom,float rain,float s
  return info;
 }
 EXPORT(motionAt) int motionAt(float seconds,float worldSec){
- nv=baseCount;sprites.len=nsprites;lights.len=nlights;seed=58132+near;
+ nv=baseCount;sprites.len=nsprites;lights.len=nlights;seed=58132+near;tags.len=0;
  T=seconds;t=T/dur;bank=flash=0;id=near;
  if(kind){
   if(near<22&&near!=6)motion();
@@ -645,16 +645,17 @@ EXPORT(motionAt) int motionAt(float seconds,float worldSec){
   for(V p:smokes)plume(p,near==5?2:1);
  }
  T=worldSec;if(!kind)roadLife(worldSec);id=layer;
- idx=27;val(cam);val(look);val(bank);val(flash);val(sprites.len);val(lights.len);
+ idx=27;val(cam);val(look);val(bank);val(flash);val(sprites.len);val(lights.len);info[70]=tags.len;
  return nv-baseCount;
 }
+EXPORT(tagData) Tag* tagData(){return tags.items;}
 EXPORT(pathAt) float *pathAt(int i,float seconds,float length){
- int save=id,saveNV=nv,saveL=lights.len,saveS=sprites.len;
+ int save=id,saveNV=nv,saveL=lights.len,saveS=sprites.len,saveT=tags.len;
  id=i;seed=58132+i;T=seconds;t=T/length;bank=flash=0;
  if(i<22)motion();
  else {cam=V(0,4,-42);look=V(0,7,47);}
  idx=27;val(cam);val(look);val(bank);
- nv=saveNV;lights.len=saveL;sprites.len=saveS;id=save;
+ nv=saveNV;lights.len=saveL;sprites.len=saveS;tags.len=saveT;id=save;
  return info+27;
 }
 } // Terrain

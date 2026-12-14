@@ -208,7 +208,7 @@ function graphics(gl,g,tier='mid'){
    float nl=max(dot(n,solar),0.),s=shade(nl),sun=nl*(.17+.83*s)*overcast();
    vec3 light=ambient*(.68+.32*abs(n.y))+direct*sun;
    if(m==2)light+=direct*.2*max(-dot(n,solar),0.)*s;
-   if(m==9)light=ambient*1.12+direct*(.32+.68*nl)*(.45+.55*s);
+   if(m==9)light=(ambient*1.12+direct*(.32+.68*nl)*(.45+.55*s))*.8;
    c=a*light;
    if(m==8&&z<9000.){
     // Rivers and shallows are painted ground. Give them moving glints and a little sky.
@@ -287,8 +287,10 @@ function graphics(gl,g,tier='mid'){
   vec2 xy=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;st=xy;
   float fade=smoothstep(.27,1.6,v.z)*(1.-smoothstep(.53,1.23,s*focal.x*.5/max(v.z,.001)));
   if(kind==2)fade*=night;
+  // Smoke, spray and mist are matter, not light: they dim with the day.
+  vec3 lit=kind==1?min(ambient*1.25+direct*.6,vec3(1.)):vec3(1.);
   v.xy+=xy*s;v.z=max(v.z*.72,v.z*.97-s*.23);
-  gl_Position=lens(v);mode=kind;col=vec4(light/255.,param.y*fade);
+  gl_Position=lens(v);mode=kind;col=vec4(light/255.*lit,param.y*fade);
  }`,`in vec2 st;in vec4 col;flat in int mode;out vec4 color;
  void main(){float d=dot(st,st);if(d>1.)discard;float a=col.a*(1.-d)*(1.-d);
   color=mode!=1?vec4(col.rgb*a/(1.+10.*d),0.):vec4(col.rgb*a,a);}`);

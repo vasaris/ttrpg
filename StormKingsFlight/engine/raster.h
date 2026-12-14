@@ -186,7 +186,7 @@ void sprite(Sprite a){
  for(int j=U;j<B;j++)for(int i=L;i<G;i++){int k=j*W+i;float d=sq((i+.5f-s.x)*sc)+sq((j+.5f-s.y)*sc);if(d>=1||buf[k].z*v.z>1.05f+a.size*.33f*s.z)continue;
  float fade=sat((1.05f+a.size*.33f*s.z-buf[k].z*v.z)*17);float t=a.alpha*sq(1-d)*fade*(a.type==2?dusk:1);
  if(a.type!=1)pic[k]+=a.c*(t/(1+10*d));
- else pic[k]=mix(pic[k],a.c,t);
+ else pic[k]=mix(pic[k],a.c*V(min(1.f,amb.x*1.25f+dir.x*.6f),min(1.f,amb.y*1.25f+dir.y*.6f),min(1.f,amb.z*1.25f+dir.z*.6f)),t);
  }
 }
 void weather();

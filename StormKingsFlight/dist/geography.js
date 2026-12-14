@@ -63,8 +63,10 @@ const North=(()=>{
  [[710,902],[773,820],[795,778],[836,657]],[[1089,337],[1161,302],[1230,295],[1312,299],[1384,264],[1456,212]],[[1104,390],[1226,366],[1258,326],[1312,299],[1441,257],[1540,293]],
  [[824,994],[984,920],[1080,880],[1158,831],[1246,796],[1325,844],[1478,884],[1544,913],[1640,904],[1763,938]]];
  const districts=[['Море Мечей',205,679],['Бескрайнее море',-378,646],['Высокий лес',1137,653],['Анауроч',1600,595],['Хребет Мира',635,98],['Серебряные Пределы',1257,203],['Ледяной Ветер',395,68],['Долина Дессарин',836,585],['Высокая топь',1115,1071],['Вечные болота',965,400],['Море Движущихся Льдов',58,73],['Остров Туэрн',-734,164]];
+ // What a group may see depends on how far it has played. The chronicle keeps that rule.
+ const lore=typeof Saga!=='undefined'?Saga:require('./saga.js');
  return {mile,U,ox,oy,metres,sheet,coords,spots,extra,bounds,coast,islands,ranges,forests,rivers,roads,districts,
- enabled:(i,safe)=>!safe||i<8||i>=22&&![50,51,52,54,58,59,60,64,93,94].includes(i)};
+ enabled:(i,progress)=>lore.enabled(i,progress)};
 })();
 if(typeof module!=='undefined')module.exports=North;
 
