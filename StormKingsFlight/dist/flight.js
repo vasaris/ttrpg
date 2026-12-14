@@ -70,7 +70,7 @@ $('sound').onclick=()=>{manualAudio=true;silent(!sound.enabled)};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Полноэкранный режим недоступен в этом браузере.')}};
 if(!document.fullscreenEnabled)$('full').hidden=true;
 // Set window.northSandbox before the scripts when the page is embedded where downloads and foreign frames are refused.
-if(window.northSandbox)$('capture').hidden=true;
+if(window.northSandbox){$('capture').hidden=true;document.body.classList.add('hosted')}
 document.addEventListener('fullscreenchange',()=>setIcon('full',document.fullscreenElement?'exit':'full',document.fullscreenElement?'Выйти из полного экрана':'На весь экран'));
 function pageStep(){return Math.max(1,Math.round(strip.clientWidth/(strip.firstChild.offsetWidth+12))-1)}
 function scrollStrip(dir){

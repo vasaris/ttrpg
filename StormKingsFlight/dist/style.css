@@ -259,3 +259,4 @@ body.clean #labels,body.clean #lore{display:none}
 @media(max-width:630px){#chronicle{margin-top:11px;font-size:.86rem}.homeLinks{justify-content:center}}
 body[data-screen=home] #sky{display:none}
 @media(max-height:500px){#lore{position:fixed;left:calc(var(--side) + 92px);top:66px;margin:0}}
+body.hosted .shot{display:none}
