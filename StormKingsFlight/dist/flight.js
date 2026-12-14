@@ -69,6 +69,8 @@ $('music').onclick=()=>{if($('jukebox').hidden)autoAudio();$('almanac').hidden=t
 $('sound').onclick=()=>{manualAudio=true;silent(!sound.enabled)};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Полноэкранный режим недоступен в этом браузере.')}};
 if(!document.fullscreenEnabled)$('full').hidden=true;
+// Set window.northSandbox before the scripts when the page is embedded where downloads and foreign frames are refused.
+if(window.northSandbox)$('capture').hidden=true;
 document.addEventListener('fullscreenchange',()=>setIcon('full',document.fullscreenElement?'exit':'full',document.fullscreenElement?'Выйти из полного экрана':'На весь экран'));
 function pageStep(){return Math.max(1,Math.round(strip.clientWidth/(strip.firstChild.offsetWidth+12))-1)}
 function scrollStrip(dir){
@@ -378,7 +380,7 @@ function setClean(v){
  if(v){canvas.focus();notify(coarse?'Двойное касание вернёт интерфейс':'H — вернуть интерфейс',1600)}
 }
 function capture(){
- if(phase==='home')return;
+ if(phase==='home'||window.northSandbox)return;
  canvas.toBlob(blob=>{
   if(!blob)return;const a=document.createElement('a');a.download=photoName(region);a.href=URL.createObjectURL(blob);a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),6000);notify('Кадр сохранён без интерфейса');

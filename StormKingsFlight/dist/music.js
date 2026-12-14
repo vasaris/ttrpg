@@ -29,9 +29,10 @@ function createMusic(sound){
   link.href='https://www.youtube.com/'+(list?'playlist?list='+list:'watch?v='+id);
   label.textContent=v==='adapt'?'Фон · '+(site===22?'Уотердип':site===23?'Невервинтер':captions[at]):'YouTube · '+menu.selectedOptions[0].text;
   $('musicTip').textContent='Для управления полётом нажми на небо. Закрытие плеера остановит YouTube. Если трек недоступен, открой подборку отдельно.';
-  if(muted||location.protocol==='file:'){
+  // A local file or a sandboxed host page cannot embed the player. The link below still works.
+  if(muted||location.protocol==='file:'||window.northSandbox){
    frame.hidden=true;
-   label.textContent=muted?'Звук выключен':'В автономном файле открывай YouTube по ссылке ниже.';
+   label.textContent=muted?'Звук выключен':window.northSandbox?'Встроенный плеер здесь недоступен. Открой YouTube по ссылке ниже.':'В автономном файле открывай YouTube по ссылке ниже.';
    return;
   }
   const video=document.createElement('iframe');video.title='Музыка · YouTube';
