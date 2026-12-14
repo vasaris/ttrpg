@@ -74,6 +74,6 @@ function createClimate(g,q){
   get hours(){return hours},get day(){return day()},get phase(){return phase()},
   get rate(){return rate},set rate(v){rate=v},get held(){return held},set held(v){held=v},
   get mode(){return mode},set mode(v){if(v in modes){mode=v;settled=false}},
-  skip(h){hours+=h},now:()=>now,force(v){force=v||{};settled=false}};
+  skip(h){hours=Math.max(0,hours+h)},now:()=>now,force(v){force=v||{};settled=false}};
 }
 if(typeof module!=='undefined')module.exports=createClimate;
