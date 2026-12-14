@@ -95,6 +95,7 @@
  <div id="timeline"><span id="passed"></span><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Момент тура"><span id="end"></span></div>
 </section>
 <div id="notice" role="status" hidden></div>
+<div id="benchBar" role="status" hidden><strong>Замер скорости</strong><span id="benchStep"></span><div class="track"><i id="benchFill"></i></div><small>Не переключайте вкладку · Esc — отмена</small></div>
 <div id="mask" hidden><svg class="emblem"><use href="#i-crest"/></svg><span id="loading">Прокладываем маршрут…</span></div>
 <dialog id="catalog" aria-labelledby="catTitle">
  <div class="chart">
@@ -169,8 +170,19 @@
  <label class="quality">Встречи в пути<select id="chance"><option value="1">Обычные</option><option value="0.47">Чаще</option><option value="2.3">Реже</option><option value="0">Выключить</option></select></label>
  <label class="quality">Графика <select id="quality"><option value="auto">Автоматически</option><option value="low">Экономная</option><option value="high">Детальная</option><option value="cpu">Без WebGL</option></select></label>
  <p class="credits">«Детальная» перерисовывает тени каждый кадр и сглаживает края. «Экономная» обходится без свечения и лучей.</p>
+ <div class="quality" id="benchRow">Замер скорости<button id="benchStart" class="plain" data-i="play">Запустить · 45 секунд</button></div>
+ <p class="credits">Пролёт по пяти тяжёлым сценам с подсчётом кадров. Результат можно скопировать и переслать. Сам он никуда не отправляется.</p>
  <p class="credits">Фанатский проект по мотивам приключения Storm King’s Thunder. Вдохновлён <a href="https://github.com/LazyLuigi/BaroviAstra" target="_blank" rel="noopener">BaroviAstra</a> от LazyLuigi. Горизонтальный масштаб задан по линейке карты 3.1. Рельеф и застройка условные. Для западных островов использована врезка 3.13.</p>
  <p class="credits" lang="en">Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. © Wizards of the Coast LLC.</p>
+</dialog>
+<dialog id="benchResult" aria-labelledby="benchTitle">
+ <div class="titlebar"><h2 id="benchTitle">Замер скорости</h2><button class="icon close" data-i="x" aria-label="Закрыть"></button></div>
+ <p id="benchGrade"></p>
+ <p class="lead" id="benchNote"></p>
+ <div class="benchScroll"><table id="benchTable"><thead><tr><th>Сцена</th><th>Кадров в секунду</th><th>Худший 1%</th><th>Кадр целиком, мс</th><th>Процессор, мс</th><th>Видеочип, мс</th><th>Загрузка, мс</th></tr></thead><tbody id="benchRows"></tbody></table></div>
+ <div class="benchActions"><button class="action primary" id="benchCopy">Скопировать результат</button><label>Уровень графики<select id="benchLevel"><option value="auto">Автоматически</option><option value="high">Детальная</option><option value="low">Экономная</option><option value="cpu">Без WebGL</option></select></label><button class="action" id="benchAgain">Повторить</button></div>
+ <details id="benchMore"><summary>Что именно копируется</summary><textarea id="benchText" readonly rows="8" spellcheck="false" aria-label="Результат для отправки"></textarea></details>
+ <p class="credits">Результат остаётся на этой странице, пока вы сами его не скопируете. Для честного счёта закройте тяжёлые вкладки и подключите ноутбук к сети: на батарее скорость часто ниже.</p>
 </dialog>
 <script src="render.js"></script>
 <script src="sound.js"></script>
@@ -181,5 +193,6 @@
 <script src="atlas.js"></script>
 <script src="music.js"></script>
 <script src="navigation.js"></script>
+<script src="bench.js"></script>
 <script src="flight.js"></script>
 </body></html>
