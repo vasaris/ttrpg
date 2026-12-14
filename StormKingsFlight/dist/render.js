@@ -21,11 +21,13 @@ function software(canvas,g) {
 }
 // tier: 'low' keeps one 8-bit target, 'mid' adds HDR, bloom, light shafts and shore foam,
 // 'high' also redraws shadows every frame with the creatures in them and smooths edges.
+// 'ultra' is 'high' with the stuff things are made of drawn into them: courses of stone, tiles, boards, turf and
+// leaves, each with relief the sun can catch. Shadows go soft at the edge, and corners and creases fall into shade.
 function graphics(gl,g,tier='mid'){
  const {sin,cos}=Math, canvas=gl.canvas;
  const float=tier!=='low'&&!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'));
- const rich=tier!=='low',best=tier==='high';
- const head='#version 300 es\nprecision highp float;\nprecision highp int;\n#define HDR '+(float?1:0)+'\n#define RICH '+(rich?1:0)+'\n';
+ const ultra=tier==='ultra',rich=tier!=='low',best=tier==='high'||ultra;
+ const head='#version 300 es\nprecision highp float;\nprecision highp int;\n#define HDR '+(float?1:0)+'\n#define RICH '+(rich?1:0)+'\n#define ULTRA '+(ultra?1:0)+'\n';
  const view=`
  uniform vec3 eye,fw,rt,up;
  uniform vec2 focal,originXZ;
@@ -145,9 +147,111 @@ function graphics(gl,g,tier='mid'){
  vec3 shadowSpace(vec3 p){p-=focus;return vec3(dot(p,lightX)/extent,dot(p,lightY)/extent,-dot(p,solar)/(extent*3.7));}
  `;
  const depth=program(view+shadow+`layout(location=0)in vec3 pos;void main(){gl_Position=vec4(shadowSpace(pos),1.);}`,`void main(){}`);
+ // What a face is made of, drawn into it. Positions come in metres with the origin folded into 4096 m, so the
+ // drawing neither loses precision far from the map's corner nor jumps when the world is rebased. For that, every
+ // lattice across the ground is a power of two and every noise scale across it a multiple of an eighth.
+ const craft=`
+ #if ULTRA
+ uniform vec2 fineXZ;
+ float soft0(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return textureLod(grain,(i+f+.5)/512.,0.).r-.5;}
+ // One texel a cell: a steady random number for a block, a tile or a board.
+ float cell(vec2 c){return texelFetch(grain,ivec2(c)&511,0).r;}
+ // Noise for a face that looks any way: two skewed planes through the texture.
+ float n3(vec3 q){return soft0(q.xy+q.z*vec2(.75,.25))+soft0(q.zy*vec2(1.,1.125)+q.x*vec2(-.5,.25)+7.5);}
+ // A pattern finer than a pixel only flickers, so each one fades out as it shrinks. px is the metres under a pixel
+ // and f the pattern's fineness: about one and a half over its period in metres, or one over twice the width of a line.
+ #define SEEN(f) (1.-smoothstep(.22,.6,px*(f)))
+ // Returns how much lighter or darker the face is here. h is its relief in metres, gl how much it shines.
+ float craft(int m,int k,vec3 P,vec3 n,vec3 a,float px,float z,out float h,out float gl){
+  h=0.;gl=0.;
+  float up=abs(n.y),d=1.;
+  // side.x: the face looks along x, so it runs along z. A joint that crosses x only shows on a face that runs along x.
+  vec2 side=abs(n.xz)/(abs(n.x)+abs(n.z)+1e-4),runs=smoothstep(.2,.45,side.yx),counts=step(.2,side.yx);
+  if(m==0&&k==2){
+   // Masonry: courses half a metre high, blocks a metre long, every other course half a block over.
+   float j,id;
+   if(up>.93){
+    vec2 q=P.xz*2.;q.x+=.5*mod(floor(q.y),2.);
+    vec2 e=min(fract(q),1.-fract(q))*.5;
+    j=1.-smoothstep(.01,.03,min(e.x,e.y));id=cell(floor(q));
+   }else{
+    float row=floor(P.y*2.),fy=fract(P.y*2.);
+    vec2 q=P.xz+.5*mod(row,2.),e=min(fract(q),1.-fract(q)),c=floor(q)*counts;
+    j=1.-smoothstep(.012,.034,min(fy,1.-fy)*.5);
+    j=max(j,max((1.-smoothstep(.012,.034,e.x))*runs.x,(1.-smoothstep(.012,.034,e.y))*runs.y));
+    id=cell(vec2(c.x+c.y*7.,row));
+   }
+   j*=SEEN(9.);
+   float pit=n3(P*4.)*SEEN(4.);
+   d=(1.+.24*(id-.5)*SEEN(3.)+.1*n3(P*.5)*SEEN(.5)+.07*pit)*(1.-.34*j);
+   h=.007*id*SEEN(3.)+.004*pit-.022*j;
+  }else if(m==0&&(k==4||k==5)){
+   // Roofing: rows that follow the height. A tile is thickest at its lower edge and lies in the shade of the one above.
+   float rows=k==4?4.:3.2,L=k==4?4.:2.;
+   float row=floor(P.y*rows),fy=fract(P.y*rows);
+   vec2 q=P.xz*L+.5*mod(row,2.),f=fract(q),e=min(f,1.-f)/L,c=floor(q)*counts;
+   float gap=max((1.-smoothstep(.004,.016,e.x))*runs.x,(1.-smoothstep(.004,.016,e.y))*runs.y)*SEEN(14.);
+   float id=cell(vec2(c.x+c.y*7.+3.,row)),lap=smoothstep(.66,1.,fy)*SEEN(rows*1.5);
+   float barrel=k==4?sin(3.1416*mix(f.y,f.x,runs.x)):0.;
+   d=(1.+(k==4?.3:.2)*(id-.5)*SEEN(L*1.5)+.12*n3(P*.5)*SEEN(.5))*(1.-.42*lap)*(1.-.3*gap);
+   h=((k==4?.02:.012)*(1.-fy)+.012*barrel)*SEEN(rows*1.5)-.008*gap;
+   gl=k==5?.22:.05;
+  }else if(m==0&&k==3){
+   // Timber: boards a quarter of a metre wide with the grain along them.
+   float g,seam,id;
+   if(up>.7){
+    g=soft0(P.xz*vec2(14.,.875));
+    float q=P.x*4.;seam=1.-smoothstep(.003,.012,min(fract(q),1.-fract(q))*.25);id=cell(vec2(floor(q),3.));
+   }else{
+    g=soft0(vec2(P.x*14.+P.z*3.5,P.y*.9))*side.y+soft0(vec2(P.z*14.-P.x*3.5,P.y*.9+3.))*side.x;
+    vec2 q=P.xz*4.,e=min(fract(q),1.-fract(q))*.25,c=floor(q)*counts;
+    seam=max((1.-smoothstep(.003,.012,e.x))*runs.x,(1.-smoothstep(.003,.012,e.y))*runs.y);
+    id=cell(vec2(c.x+c.y*7.,5.));
+   }
+   seam*=SEEN(16.);
+   d=(1.+.22*(id-.5)*SEEN(6.)+.3*g*SEEN(11.))*(1.-.4*seam);
+   h=.004*g*SEEN(11.)-.01*seam;
+  }else if(m==0&&k==1){
+   // Plaster and limewash: blotches and the marks of the trowel.
+   float b=n3(P*.5),f=n3(P*3.);
+   d=1.+.13*b*SEEN(.5)+.09*f*SEEN(2.5);h=.014*b*SEEN(.5)+.005*f*SEEN(2.5);
+  }else if(m==0&&k==7){
+   // Living rock: masses, grain and dark veins where two noises meet.
+   float b=n3(P*.5),f=n3(P*2.5),vein=(1.-smoothstep(0.,.07,abs(b+.4*f-.08)))*SEEN(6.);
+   d=1.+.24*b*SEEN(.5)+.15*f*SEEN(2.)-.28*vein;h=.07*b*SEEN(.5)+.02*f*SEEN(2.)-.03*vein;
+  }else if(m==0&&k==9){
+   float drift=soft0(P.xz*.375)+.5*soft0(P.xz*1.375);
+   d=1.+.05*drift+.5*step(.985,cell(floor(P.xz*64.)+floor(P.y*64.)*5.))*SEEN(40.);h=.05*drift;gl=.12;
+  }else if(m==0&&k==8){
+   d=1.+.05*n3(P*3.)*SEEN(3.);gl=1.;
+  }else if(m==0){
+   d=1.+.05*n3(P*1.5)*SEEN(1.5);
+  }else if(m==1){
+   // The ground says what it is by its colour: turf, bare earth or snow.
+   float nearby=1.-smoothstep(70.,190.,z);
+   if(nearby>0.){
+    float snowy=smoothstep(.62,.8,min(a.r,min(a.g,a.b)));
+    float turf=sat(1.-(a.r-a.g)*9.)*sat((a.g-a.b)*5.)*(1.-snowy),soil=(1.-turf)*(1.-snowy);
+    float blades=soft0(P.xz*vec2(21.,5.))*soft0(vec2(P.x*4.25-P.z*2.,P.x*3.+P.z*19.))*SEEN(14.);
+    float clump=soft0(P.xz*1.875)*SEEN(1.5),grit=(soft0(P.xz*7.25)+.5*soft0(P.xz*17.))*SEEN(8.),drift=soft0(P.xz*.375);
+    d=1.+nearby*(turf*(1.3*blades+.3*clump+.22*soft0(P.xz*.125+3.))+soil*(.2*grit+.14*soft0(P.xz*.625))
+     +snowy*(.05*drift+.5*step(.985,cell(floor(P.xz*64.)))*SEEN(40.)));
+    h=nearby*(turf*(.05*clump+.07*blades)+soil*.01*grit+snowy*.05*drift);
+   }
+  }else if(m==2){
+   // Leaves: lighter and darker clumps, and a fine flicker of single leaves over them.
+   float l=n3(P*2.5)*SEEN(2.),leaf=n3(P*9.+3.5)*SEEN(8.);
+   d=1.+.18*l+.26*leaf;h=.025*l+.012*leaf;
+  }else if(m==3||m==4){
+   d=1.+.08*n3(P*6.)*SEEN(6.);
+  }
+  return d;
+ }
+ #endif
+ `;
  const terrain=program(view+shadow+`
  layout(location=0)in vec3 pos;layout(location=1)in vec4 paint;layout(location=2)in vec4 extra;
- out vec3 p,sCoord;flat out vec4 tint;flat out vec2 aux;
+ out vec3 p,sCoord;flat out vec4 tint;flat out vec3 aux;
  void main(){
   vec3 w=pos;
   if(extra.g>0.){
@@ -155,10 +259,10 @@ function graphics(gl,g,tier='mid'){
    float ph=t*1.6+pos.x*.31+pos.z*.27;
    w.xz+=extra.g*wind*.11*vec2(sin(ph)+.5*sin(ph*2.3+1.7),cos(ph*.8)+.4*sin(ph*1.9));
   }
-  gl_Position=lens(project(w));p=w;sCoord=shadowSpace(pos)*.5+.5;tint=paint;aux=extra.rg;
+  gl_Position=lens(project(w));p=w;sCoord=shadowSpace(pos)*.5+.5;tint=paint;aux=extra.rgb;
  }
- `,view+`
- in vec3 p,sCoord;flat in vec4 tint;flat in vec2 aux;
+ `,view+craft+`
+ in vec3 p,sCoord;flat in vec4 tint;flat in vec3 aux;
  uniform highp sampler2DShadow depthMap;
  uniform int numLights;
  uniform vec4 lamps[8];uniform vec3 radiance[8];
@@ -166,7 +270,18 @@ function graphics(gl,g,tier='mid'){
  float shade(float nl){
   if(any(greaterThan(abs(sCoord.xy-.5),vec2(.497))))return 1.;
   vec3 uv=sCoord-vec3(0.,0.,.00021+.0007*(1.-nl));
- #if RICH
+ #if ULTRA
+  // Nine taps a texel and a half apart: the edge of a shadow goes soft instead of stepped. A face that leans
+  // away from the light is deeper at one tap than at the next, so each tap is compared at the depth the face has there.
+  vec3 sx=dFdx(sCoord),sy=dFdy(sCoord);
+  float area=sx.x*sy.y-sx.y*sy.x,e=1.5/float(textureSize(depthMap,0).x),sum=0.;
+  vec2 lean=abs(area)>1e-14?clamp(vec2(sy.y*sx.z-sx.y*sy.z,sx.x*sy.z-sy.x*sx.z)/area,-1.2,1.2):vec2(0.);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+   vec2 o=vec2(float(i),float(j))*e;
+   sum+=texture(depthMap,uv+vec3(o,dot(o,lean)));
+  }
+  return sum/9.;
+ #elif RICH
   float e=1.25/float(textureSize(depthMap,0).x);
   return .25*(texture(depthMap,uv+vec3(-e,-e*.4,0.))+texture(depthMap,uv+vec3(e*.4,-e,0.))
    +texture(depthMap,uv+vec3(e,e*.4,0.))+texture(depthMap,uv+vec3(-e*.4,e,0.)));
@@ -184,9 +299,25 @@ function graphics(gl,g,tier='mid'){
   if(p.y<cut)discard;
   vec3 n=normalize(cross(dFdx(p),dFdy(p))),e=eye-p;
   float z=length(e);e/=z;
+ #if ULTRA
+  vec3 face=n;
+ #endif
   if(dot(n,e)<0.)n=-n;
   int m=int(tint.a*255.+.5);
   vec3 a=tint.rgb*2.,c;
+ #if ULTRA
+  // The stuff of the face: a tint, a relief for the light to catch, and a shine. toll is the share of its light
+  // that comes from the sky, which is the share that shade in a corner can take away.
+  int made=int(aux.z*255.+.5);
+  float px=length(fwidth(p))*.7,relief=0.,gloss=0.,toll=0.,detail=1.;
+  if(aux.x<=.5)detail=craft(m,made,vec3(p.x+fineXZ.x,p.y,p.z+fineXZ.y),n,a,px,z,relief,gloss);
+  vec3 ax=dFdx(p),ay=dFdy(p),r1=cross(ay,face),r2=cross(face,ax);
+  float det=dot(ax,r1);
+  vec3 nb=normalize(abs(det)*face-1.5*sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2));
+  if(dot(face,e)<0.)nb=-nb;
+ #else
+  #define nb n
+ #endif
   if(aux.x>.5){
    c=a;
    if(m==5){
@@ -201,15 +332,34 @@ function graphics(gl,g,tier='mid'){
     pat+=wave(world*.000071)*.18*(1.-smoothstep(9000.,39000.,z));
     a*=1.+smoothstep(94.,680.,z)*pat;
    }
+  #if ULTRA
+   a*=detail;
+   float nl=max(dot(n,solar),0.),s=shade(nl),veil=overcast();
+   float sun=max(dot(nb,solar),0.)*smoothstep(0.,.12,dot(n,solar))*(.17+.83*s)*veil;
+   // The sky lights from above, and the ground throws a little of the sun back up under eaves and boughs.
+   vec3 vault=ambient*(nb.y>0.?.74+.26*nb.y:.74+.3*nb.y)+direct*.07*max(-nb.y,0.)*veil;
+   vec3 light=vault+direct*sun;
+  #else
    if(z<108.){
     vec2 q=p.xz+vec2(.6,-.88)*p.y;
     a*=1.+.19*(wave(q*.0127)+.6*wave(q*.082))*sat(1.5-.014*z);
    }
    float nl=max(dot(n,solar),0.),s=shade(nl),sun=nl*(.17+.83*s)*overcast();
    vec3 light=ambient*(.68+.32*abs(n.y))+direct*sun;
+  #endif
    if(m==2)light+=direct*.2*max(-dot(n,solar),0.)*s;
    if(m==9)light=(ambient*1.12+direct*(.32+.68*nl)*(.45+.55*s))*.8;
    c=a*light;
+  #if ULTRA
+   // Leaves and blades are thin and let light through, so a thicket darkens less than a stone corner.
+   toll=sat(dot(vault,vec3(.3,.59,.11))/max(dot(light,vec3(.3,.59,.11)),.001))*(m==2?.45:1.);
+   // Wet stone and slate, and gilding, give the sun back in one direction.
+   gloss=max(gloss,.5*rain*sat(n.y*2.-.6));
+   if(gloss>.01){
+    float glint=pow(max(dot(nb,normalize(solar+e)),0.),mix(18.,70.,gloss))*gloss*s*veil;
+    c+=direct*glint*(made==8?a*2.2:vec3(.5));
+   }
+  #endif
    if(m==8&&z<9000.){
     // Rivers and shallows are painted ground. Give them moving glints and a little sky.
     vec2 w=(p.xz+originXZ)*.21;
@@ -225,7 +375,7 @@ function graphics(gl,g,tier='mid'){
      if(i>=numLights)break;
      vec3 diff=lamps[i].xyz-p;
      float d=dot(diff,diff)*lamps[i].w;
-     c+=a*radiance[i]*(.35+.65*max(dot(n,normalize(diff)),0.))*max(1.-d,0.)*max(1.-d,0.)/(1.+7.*d)*1.6;
+     c+=a*radiance[i]*(.35+.65*max(dot(nb,normalize(diff)),0.))*max(1.-d,0.)*max(1.-d,0.)/(1.+7.*d)*1.6;
     }
    }
   }
@@ -233,12 +383,17 @@ function graphics(gl,g,tier='mid'){
   vec3 tintAir=mist*(.86+.14*sat(p.y*.023))+vec3(.47,.61,.81)*flash;
   if(scene==9.||scene==14.||scene==17.)tintAir=mist;
   else tintAir+=glare*.2*pow(max(dot(-e,sunAt.y>-.1?sunAt:moonAt),0.),6.);
+  // Alpha is not coverage here. On the top level it tells the last pass how much shade this pixel may take.
+ #if ULTRA
+  color=vec4(OUT(mix(tintAir,c*(1.+.35*flash),f)),f*(.35+.65*toll)*step(aux.x,.5));
+ #else
   color=vec4(OUT(mix(tintAir,c*(1.+.35*flash),f)),1.);
+ #endif
  }
  `);
  const sky=program(screen,view+air+`
  in vec2 uv;out vec4 color;
- void main(){vec2 k=(uv*2.-1.)/focal;vec3 d=normalize(fw+rt*k.x+up*k.y);color=vec4(OUT(sky(d)),1.);}`);
+ void main(){vec2 k=(uv*2.-1.)/focal;vec3 d=normalize(fw+rt*k.x+up*k.y);color=vec4(OUT(sky(d)),float(1-ULTRA));}`);
  const water=program(view+`out vec3 pos;void main(){
  vec2 a=vec2((gl_VertexID<<1)&2,gl_VertexID&2);pos=vec3(eye.x+(a.x-.5)*waterSpan,sea,eye.z+(a.y-.5)*waterSpan);gl_Position=lens(project(pos));}`,view+air+`
  in vec3 pos;uniform sampler2D reflected,below;uniform vec2 res;
@@ -276,7 +431,7 @@ function graphics(gl,g,tier='mid'){
   c=mix(c,(ambient+direct*.7)*vec3(.86,.9,.93),surf*.8*smoothstep(4000.,600.,z));
  #endif
   if(scene==14.)c=vec3(1.8,.34,.022)+vec3(.142,.486,.039)*(m+n+.61);
-  color=vec4(OUT(mix(mist,c,exp(-z*fog*.46))),1.);
+  color=vec4(OUT(mix(mist,c,exp(-z*fog*.46))),float(1-ULTRA));
  }
  `);
  const sprite=program(view+`
@@ -330,11 +485,64 @@ function graphics(gl,g,tier='mid'){
    }
    color=vec4(vec3(acc/14.),1.);
   }`);
+ // Shade in corners and creases, from the depth of the picture alone. Ten rays leave each point through the
+ // half of space in front of its face; the ones that end behind something nearer are blocked.
+ const occlude=ultra?program(screen,view+`
+  in vec2 uv;uniform sampler2D depths;uniform vec2 res;out vec4 color;
+  float reachTo(float d){return 2.*clipNear/((1.+clipNear/4000000.)-(d*2.-1.));}
+  float reachAt(ivec2 q){return reachTo(texelFetch(depths,clamp(q,ivec2(0),ivec2(res)-1),0).r);}
+  vec3 spot(vec2 q,float z){return vec3((q*2.-1.)/focal*z,z);}
+  void main(){
+   // This pass is half the size of the picture. Each of its pixels stands for one whole pixel of the depth, by
+   // number, so that the point and its four neighbours are exactly where the sums below take them to be.
+   ivec2 here=ivec2(gl_FragCoord.xy)*2;
+   vec2 q=(vec2(here)+.5)/res,dx=vec2(1./res.x,0.),dy=vec2(0.,1./res.y);
+   float z=reachAt(here);
+   if(z>420.){color=vec4(1.);return;}
+   // The face under the pixel, from its neighbours. Of each pair the nearer in depth lies on the same face.
+   vec3 P=spot(q,z);
+   float zl=reachAt(here-ivec2(1,0)),zr=reachAt(here+ivec2(1,0)),zd=reachAt(here-ivec2(0,1)),zu=reachAt(here+ivec2(0,1));
+   vec3 ax=abs(zl-z)<abs(zr-z)?P-spot(q-dx,zl):spot(q+dx,zr)-P;
+   vec3 ay=abs(zd-z)<abs(zu-z)?P-spot(q-dy,zd):spot(q+dy,zu)-P;
+   vec3 n=normalize(cross(ay,ax));
+   if(dot(n,P)>0.)n=-n;
+   vec3 t1=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),t2=cross(n,t1);
+   float spin=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   float reach=clamp(z*.05,.35,1.6),blocked=0.;
+   for(int i=0;i<10;i++){
+    float k=(float(i)+.5)/10.,a=spin+2.39996*float(i),r=sqrt(k);
+    vec3 s=P+(t1*(r*cos(a))+t2*(r*sin(a))+n*sqrt(1.-k))*reach*mix(.25,1.,fract(float(i)*.618+spin*.159));
+    s.z=max(s.z,.05);
+    float zs=reachAt(ivec2((s.xy*focal/s.z*.5+.5)*res));
+    blocked+=step(.03+.004*z,s.z-zs)*smoothstep(0.,1.,reach/max(abs(z-zs),.001));
+   }
+   float zn=min(z/420.,1.)*255.;
+   color=vec4(mix(1.-blocked/10.,1.,smoothstep(150.,420.,z)),floor(zn)/255.,fract(zn),1.);
+  }`):null;
+ // The rays are few, so the shade is grainy. Smooth it along one axis at a time, without crossing an edge in depth.
+ const mellow=ultra?program(screen,`in vec2 uv;uniform sampler2D map;uniform vec2 stride;out vec4 color;
+  float deep(vec4 c){return (c.g*255.+c.b)/255.*420.;}
+  void main(){
+   vec4 c=textureLod(map,uv,0.);float z=deep(c),sum=c.r*.26,total=.26;
+   for(int i=1;i<=3;i++)for(int j=-1;j<=1;j+=2){
+    vec4 t=textureLod(map,uv+stride*float(i*j),0.);
+    float w=(i==1?.21:i==2?.11:.05)*max(0.,1.-abs(deep(t)-z)/(.12+.04*z));
+    sum+=t.r*w;total+=w;
+   }
+   color=vec4(sum/total,c.g,c.b,1.);
+  }`):null;
  const effects=program(screen,view+`
-  in vec2 uv;uniform sampler2D frame,bloom,rays;uniform vec2 res;uniform float expose,bloomK,raysK,keepLuma;out vec4 color;
+  in vec2 uv;uniform sampler2D frame,bloom,rays,shade;uniform vec2 res;uniform float expose,bloomK,raysK,keepLuma,peek;out vec4 color;
   void main(){
    vec2 texel=1./res;
+  #if ULTRA
+   vec4 lit=texture(frame,uv);
+   vec3 c=lit.rgb*mix(1.,texture(shade,uv).r,lit.a);
+   // For checking the work: 1 shows the shade alone, 2 how much of it each pixel may take.
+   if(peek>.5)c=vec3(peek>1.5?lit.a:texture(shade,uv).r)*.8;
+  #else
    vec3 c=texture(frame,uv).rgb;
+  #endif
   #if RICH
    c+=texture(bloom,uv).rgb*2.*bloomK;
    c+=glare*texture(rays,uv).r*raysK;
@@ -419,6 +627,7 @@ function graphics(gl,g,tier='mid'){
  const depthBuffer=target('shadow'),refBuffer=target('plain'),frame=target('scene',float);
  const bedBuffer=rich?target('depth'):null,rayBuffer=rich?target('plain',false,false):null,flat=best?target('plain',false,false):null;
  const pyramid=rich?Array.from({length:best?5:4},()=>target('plain',false,false)):[];
+ const hush=ultra?[target('plain',false,false),target('plain',false,false)]:null;
  // Allocate the targets once now. A device that cannot render to them fails here, where the caller can step down a level.
  frame.bind(16,16);if(rich)bedBuffer.bind(16,16);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  const mesh=gl.createBuffer(),sprites=gl.createBuffer(),basis=gl.createVertexArray(),spriteVao=gl.createVertexArray();
@@ -444,6 +653,7 @@ function graphics(gl,g,tier='mid'){
   p.v('sunAt',[u[53],u[54],u[55]]);p.v('moonAt',[u[56],u[57],u[58]]);
   p.f('night',u[59]);p.f('moon',u[61]);p.f('aurora',u[62]);p.f('rain',u[63]);p.f('snowing',u[64]);
   p.f('wind',env.wind);p.f('scene',sceneId);p.v2('originXZ',u[45],u[46]);
+  if(ultra)p.v2('fineXZ',u[45]%4096,u[46]%4096);
   p.v('focus',[u[37],u[38],u[39]]);p.f('extent',u[40]*.5);
   p.f('waterSpan',Math.max(5000,Math.min(6600000,u[41]*5)));
  }
@@ -504,7 +714,10 @@ function graphics(gl,g,tier='mid'){
     }
     params(water);tex(2,refBuffer.colour);water.i('reflected',2);water.i('below',5);water.v2('res',w,h);gl.drawArrays(gl.TRIANGLES,0,3);
    }
-   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+   gl.enable(gl.BLEND);gl.depthMask(false);
+   // On the top level alpha holds the shade a pixel may take. Smoke and rain in front of it take that away.
+   if(ultra)gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE_MINUS_SRC_ALPHA);
+   else gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
    if(u[35]){
     params(sprite);gl.bindVertexArray(spriteVao);gl.bindBuffer(gl.ARRAY_BUFFER,sprites);
     gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(g.memory.buffer,g.particles(),u[35]*36),gl.STREAM_DRAW);
@@ -518,6 +731,13 @@ function graphics(gl,g,tier='mid'){
     gl.drawArrays(gl.POINTS,0,Math.floor((u[24]<3?3000:520)*Math.min(2.2,u[25])));
    }
    gl.depthMask(true);gl.disable(gl.BLEND);
+   if(ultra){
+    const aw=Math.max(8,w>>1),ah=Math.max(8,h>>1);
+    hush[0].bind(aw,ah);params(occlude);tex(4,frame.far);occlude.i('depths',4);occlude.v2('res',w,h);gl.drawArrays(gl.TRIANGLES,0,3);
+    for(const [i,[sx,sy]] of [[1/aw,0],[0,1/ah]].entries()){
+     hush[1-i].bind(aw,ah);mellow.use();tex(8,hush[i].colour);mellow.i('map',8);mellow.v2('stride',sx,sy);gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+   }
    const at=u[54]>-.1?[u[53],u[54],u[55]]:[u[56],u[57],u[58]],ahead=dot(f,at);
    let shine=0;
    if(rich){
@@ -547,6 +767,7 @@ function graphics(gl,g,tier='mid'){
    if(best)flat.bind(w,h);else{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h)}
    params(effects);tex(3,frame.colour);effects.i('frame',3);effects.v2('res',w,h);effects.f('expose',env.expose||1);
    if(rich){tex(6,pyramid[0].colour);effects.i('bloom',6);tex(7,rayBuffer.colour);effects.i('rays',7);effects.f('bloomK',.5);effects.f('raysK',shine*.55)}
+   if(ultra){tex(8,hush[0].colour);effects.i('shade',8);effects.f('peek',this.peek||0)}
    gl.drawArrays(gl.TRIANGLES,0,3);
    if(best){
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);

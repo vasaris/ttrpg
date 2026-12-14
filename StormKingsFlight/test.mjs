@@ -153,6 +153,23 @@ world.spawn(16,cam[0]+30,cam[2]+30,1,0,false);world.tick(.1,cam,9.5,1);
 assert.ok(world.near.length>0&&world.near.length<=6);
 world.tick(.1,cam,9.5,100);assert.equal(world.all.length,world.roster,'chance meetings expire');
 assert.ok(maxGeometry<1199996);
+// What solids are made of, for the top level of graphics: Nightstone has stone towers, a timber wall and both kinds of roof.
+{
+ const s=1,p=nav.spot(s),y=g.datum(s);
+ g.stage(0xffffffff);g.anchor(N.coords[s][0],N.coords[s][1],y,s);
+ g.landscape(p[0]-N.coords[s][0],p[1]-y,p[2]-N.coords[s][1],nav.sceneTime(s),0);
+ const n=g.count(),v=new DataView(g.memory.buffer,g.vertices(),n*20),made=Array(11).fill(0);
+ for(let i=0;i<n;i+=3){
+  const paint=v.getUint32(i*20+12,true),key=v.getUint32(i*20+16,true),k=key>>>16&255;
+  assert.ok(k<=10&&key>>>24===0,'unknown stuff '+k);
+  // Only a plain solid that does not glow is made of anything. Ground, leaves, glass and the rest say so by their material.
+  if(paint>>>24||key&255)assert.equal(k,0,'a material or a light was also given a stuff');else assert.ok(k>0,'a solid made of nothing');
+  assert.equal(key,v.getUint32(i*20+36,true));assert.equal(key,v.getUint32(i*20+56,true));
+  made[k]++;
+ }
+ const [,plaster,masonry,timber,clay,slates,,rock]=made;
+ assert.ok(plaster>100&&masonry>2000&&timber>10000&&clay>50&&slates>200&&rock>1000,'Nightstone is made of '+made);
+}
 // Speed check: the plan is flyable and the report survives the trip through its short code.
 const Bench=require('./dist/bench.js');
 assert.equal(Bench.total,45);assert.equal(Bench.plan.length,5);

@@ -44,7 +44,7 @@ $('faster').onclick=()=>adjust(+$('speed').value+25);
 $('slower').onclick=()=>adjust(+$('speed').value-25);
 for(const el of $('presets').children)el.onclick=()=>adjust(+el.dataset.sp);
 adjust(q.has('speed')&&Number(q.get('speed'))>0?100*Math.log10(+q.get('speed')):100);
-if(['low','high','cpu'].includes(q.get('quality'))){quality=q.get('quality');$('quality').value=quality}
+if(['low','high','ultra','cpu'].includes(q.get('quality'))){quality=q.get('quality');$('quality').value=quality}
 const allowed=i=>i>=0&&i<loc.length&&North.enabled(i,progress);
 const current=()=>phase==='home'?nav.spot(selected):cam;
 const viewSrc=i=>window.northViews?window.northViews[i]:'views/'+fmt(i)+'.webp';
@@ -209,11 +209,13 @@ function createRenderer(){
    gl=canvas.getContext('webgl2',{alpha:false,preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance'});
    if(gl){
     // Try the chosen level first, then the plain one. A shader a driver refuses must not end the flight.
-    let r;
-    for(const tier of [...new Set([plain||quality==='low'?'low':quality==='high'?'high':'mid','low'])]){
-     try{r=graphics(gl,g,tier);break}catch(err){console.warn('WebGL '+tier,err);plain=true}
+    // The top level steps down to the detailed one first: it differs only in shaders a driver may refuse.
+    let r;const want=plain||quality==='low'?'low':quality==='ultra'?'ultra':quality==='high'?'high':'mid';
+    for(const tier of [...new Set([want,...(want==='ultra'?['high']:[]),'low'])]){
+     try{r=graphics(gl,g,tier);break}catch(err){console.warn('WebGL '+tier,err);if(tier!=='ultra')plain=true}
     }
     if(!r)throw Error('WebGL');
+    if(want==='ultra'&&r.tier!=='ultra')notify('«Ультра» на этом устройстве не запустилась. Включён уровень попроще.',5200);
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(e.target===canvas){if(bench)endBench(false);gpuBlocked=true;resetRenderer();notify('Продолжаем без аппаратного ускорения.')}});
     return r;
    }
@@ -233,7 +235,7 @@ $('quality').onchange=()=>{
 };
 function size(){
  const aspect=innerWidth/innerHeight,gpu=renderer.gpu;
- let pixels=gpu?quality==='high'?3600000:quality==='low'?590000:1900000:quality==='high'?490000:quality==='low'?82000:171000;
+ let pixels=gpu?quality==='high'||quality==='ultra'?3600000:quality==='low'?590000:1900000:quality==='high'?490000:quality==='low'?82000:171000;
  const maxW=gpu?Math.min(3456,innerWidth*devicePixelRatio):1056;
  let w=Math.min(maxW,Math.sqrt(pixels*aspect)*scale),h=w/aspect;
  if(!gpu&&h>1072){h=1072;w=h*aspect}
@@ -883,7 +885,7 @@ ready().then(()=>{if(q.get('mode')==='map'&&!q.has('start'))show(catalog)}).catc
 // Hooks for the headless checks: ?dev exposes the state a test needs and nothing else.
 if(q.has('dev'))window.SKF={info:()=>({gpu:!!renderer?.gpu,tier:renderer?.tier,hdr:!!renderer?.hdr,phase,biome,mesh:g?g.count():0,hour:climate?+climate.hour.toFixed(2):0}),
  get climate(){return climate},get world(){return world},get cam(){return cam},set cam(v){cam=v;stopPilot();dirty=true},jump:i=>jump(i),get g(){return g},get u(){return u},
- stage:b=>{stageBits=b>>>0;g.stage(stageBits);lastMesh=null;dirty=true},setProgress,show:n=>show($(n)),get bench(){return bench},startBench};
+ stage:b=>{stageBits=b>>>0;g.stage(stageBits);lastMesh=null;dirty=true},setProgress,show:n=>show($(n)),get bench(){return bench},startBench,get renderer(){return renderer}};
 requestAnimationFrame(frame);
 const toNumber=(name,def=0)=>{const n=Number(q.get(name));return Number.isFinite(n)?n:def};
 if(q.get('mode')==='tour'||q.get('route')==='13')launch(true,0,toNumber('t'),false);

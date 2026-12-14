@@ -59,7 +59,7 @@ const Bench=(()=>{
   const gpu=part(run.scenes.flatMap(s=>s.gpu||[])),full=part(run.scenes.flatMap(s=>s.full||[])),hz=refresh(run.idle||[]);
   // The share of the display's frame that stays free. Below zero the page cannot keep up with the display.
   const room=full!==null&&hz?Math.round((1-full/(1000/hz))*100):null;
-  const levels={auto:'автоматически',low:'экономная',high:'детальная',cpu:'без WebGL'};
+  const levels={auto:'автоматически',low:'экономная',high:'детальная',ultra:'ультра',cpu:'без WebGL'};
   const lines=[
    'Замер StormKingsFlight · '+run.when,
    'Видеочип: '+d.gpu,
