@@ -1,4 +1,5 @@
 void dragon(V p,float yaw,float s,V col,float a){
+ Mat hide(4);
  V u=X.rot(yaw)*s,w=Z.rot(yaw)*s,b=Y*s;
  auto v=[&](float x,float y,float z){return p+u*x+b*y+w*z;};
  orb(p,V(1.02,1.01,2.43)*s,col,12,7,yaw);

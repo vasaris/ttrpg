@@ -23,11 +23,11 @@ $('lowPass').checked=q.get('low')==='1';
 const safe=$('safe'),strip=$('strip'),catalog=$('catalog'),keyboard=$('keyboard');
 let canvas=$('world'),selected=0,count=22,total,phase='home',region=-1,at=0,anim=0,elapsed=0;
 let isPaused=false,clean=false,busy=false,manualAudio=false,pending=null,returnSpot=null,zoom=1;
-let g,u,renderer,quality='auto',gpuBlocked=false,dirty=false;
+let g,u,renderer,quality='auto',gpuBlocked=false,plain=false,dirty=false;
 let cam=[0,0,0,0,0,0],vel=[0,0,0],pressed=new Set(),look=null,stick=[0,0],lift=0;
 let hintUntil=0,notifyTimer,lastTime=performance.now(),lastMeter=0,scale=1,perf=0,samples=0;
 let nav,atlas,tour,grid=null,anchor=null,lastMesh=null,focus=0,destination=null,auto=null,loose=false;
-let nextEvent=6,drift=null,weatherTime=0,speed=10,localClock=0,biome=0,lastRadar=0;
+let nextEvent=6,drift=null,weatherTime=0,speed=10,localClock=0,biome=0,lastRadar=0,climate,env={wind:1,flash:0,expose:1};
 const describe=m=>m>=1000?(m/1000).toLocaleString('ru',{maximumFractionDigits:m>100000?0:1})+' км':Math.round(m)+' м';
 const devices=[0,100,200,300,400,500];
 function adjust(n){
@@ -43,6 +43,7 @@ $('faster').onclick=()=>adjust(+$('speed').value+25);
 $('slower').onclick=()=>adjust(+$('speed').value-25);
 for(const el of $('presets').children)el.onclick=()=>adjust(+el.dataset.sp);
 adjust(q.has('speed')&&Number(q.get('speed'))>0?100*Math.log10(+q.get('speed')):100);
+if(['low','high','cpu'].includes(q.get('quality'))){quality=q.get('quality');$('quality').value=quality}
 const allowed=i=>i>=0&&i<loc.length&&North.enabled(i,safe.checked);
 const current=()=>phase==='home'?nav.spot(selected):cam;
 const viewSrc=i=>window.northViews?window.northViews[i]:'views/'+fmt(i)+'.webp';
@@ -124,7 +125,7 @@ function ready(){
   const m=await WebAssembly.instantiate(bytes,{env:{sinf:Math.sin,cosf:Math.cos,atanf:Math.atan,powf:Math.pow,atan2f:Math.atan2}});
   g=m.instance.exports;g.__wasm_call_ctors();
   installSurvey(g);nav=createNavigation(g,loc);
-  u=new Float32Array(g.memory.buffer,g.worldInfo(),47);
+  u=new Float32Array(g.memory.buffer,g.worldInfo(),80);climate=createClimate(g,q);
   atlas=createAtlas(g,loc,nav,chooseMap);
   buildList();
  })().catch(e=>{pending=null;throw e});
@@ -139,7 +140,12 @@ function createRenderer(){
   try{
    gl=canvas.getContext('webgl2',{alpha:false,preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance'});
    if(gl){
-    const r=graphics(gl,g);
+    // Try the chosen level first, then the plain one. A shader a driver refuses must not end the flight.
+    let r;
+    for(const tier of [...new Set([quality==='high'?'high':quality==='low'||plain?'low':'mid','low'])]){
+     try{r=graphics(gl,g,tier);break}catch(err){console.warn('WebGL '+tier,err);plain=true}
+    }
+    if(!r)throw Error('WebGL');
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(e.target===canvas){gpuBlocked=true;resetRenderer();notify('Продолжаем без аппаратного ускорения.')}});
     return r;
    }
@@ -154,9 +160,8 @@ function resetRenderer(){
  scale=1;samples=perf=0;
 }
 $('quality').onchange=()=>{
- const v=$('quality').value,restart=(v==='cpu')!==(quality==='cpu');
- quality=v;scale=1;samples=perf=0;dirty=true;lastMesh=null;
- if(restart)resetRenderer();
+ quality=$('quality').value;scale=1;samples=perf=0;dirty=true;lastMesh=null;plain=false;
+ resetRenderer();
 };
 function size(){
  const aspect=innerWidth/innerHeight,gpu=renderer.gpu;
@@ -358,7 +363,7 @@ function setTerrain(){
     Math.abs(lastMesh[1]-view[1])>Math.max(26,agl*.17)){
    g.anchor(X,Z,anchor.y,local);
    g.landscape(...view.slice(0,3),local<0?20:nav.sceneTime(local),weatherTime);
-   renderer.load(u,g.sky());lastMesh=view.slice();
+   climate.apply();renderer.load(u,g.sky());lastMesh=view.slice();
  }
  biome=g.theme();
  grid={d,local,agl,index};
@@ -478,8 +483,12 @@ function draw(dt){
  }
  const view=setTerrain();
  if(phase==='tour'&&loose)anim=weatherTime%nav.sceneTime(grid.local>=0?grid.local:0);
- const n=g.motionAt(anim,weatherTime),extra=encounter();
- const f=size();renderer.frame(view,weatherTime,f,n+extra);
+ if(phase==='tour'&&!isPaused)climate.hour=6.4+13.2*at/total;
+ env=climate.tick(isPaused?0:dt,cam,grid,[3,8,13].includes(biome)||u[44]+anchor.y>1500,weatherTime);
+ let n=g.motionAt(anim,weatherTime)+encounter();
+ if(env.bolt){const [x,,z]=relative(env.bolt.p);n+=g.strike(weatherTime-env.bolt.at,env.bolt.salt,x,z,env.bolt.size)}
+ env.expose=1+.5*u[59];
+ const f=size();renderer.frame(view,weatherTime,f,n,env);
  const v=Math.min(100,Math.hypot(...vel));
  sound.tick(biome,v,Math.min(300,grid.agl),u[34],!isPaused);
  music.place(biome,grid.d<1100?focus:-1,phase==='tour'&&loose);
@@ -583,6 +592,9 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>pressed.delete(e.code));
 ready().then(()=>{if(q.get('mode')==='map'&&!q.has('start'))show(catalog)}).catch(e=>console.error(e));
+// Hooks for the headless checks: ?dev exposes the state a test needs and nothing else.
+if(q.has('dev'))window.SKF={info:()=>({gpu:!!renderer?.gpu,tier:renderer?.tier,hdr:!!renderer?.hdr,phase,biome,mesh:g?g.count():0,hour:climate?+climate.hour.toFixed(2):0}),
+ get climate(){return climate},get cam(){return cam},set cam(v){cam=v;stopPilot();dirty=true},jump:i=>jump(i),get g(){return g},get u(){return u}};
 requestAnimationFrame(frame);
 const toNumber=(name,def=0)=>{const n=Number(q.get(name));return Number.isFinite(n)?n:def};
 if(q.get('mode')==='tour'||q.get('route')==='13')launch(true,0,toNumber('t'),false);

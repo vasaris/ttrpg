@@ -104,7 +104,11 @@ inline V sky(V ray){
 inline V paint(Pix b,V p,float z,bool reflected){
  auto &m=geo[b.face];
  float occ=reflected?.85f:occl(p);
- V col=unpack(m.diffuse)+unpack(m.key)*occ;
+ V col=unpack(m.diffuse);
+ if(!(m.key&255)){
+  V n=(geo[b.face+1].p-m.p).cross(geo[b.face+2].p-m.p).unit();
+  col=col*(amb*(.68f+.32f*abs(n.y))+dir*(abs(n.dot(sun))*occ));
+ }else if((m.diffuse>>24)==5||(m.diffuse>>24)==7)col=col*(.3f+.7f*dusk);
  if(openWorld&&b.face<Terrain::groundCount&&z>94){
   float x=p.x+Terrain::ox,y=p.z+Terrain::oz;
   float n=tex2(x*.0025f,y*.0025f)*.46f+tex2(x*.014f,y*.014f)*.27f;
@@ -116,7 +120,7 @@ inline V paint(Pix b,V p,float z,bool reflected){
  float s=tex2(p.x*5+p.y*1.6f,p.z*6+p.y*5.3f)+.52f*tex2(p.x*35+p.y*16,p.z*32-p.y*29);
  if(z<28)s+=.26f*tex2(p.x*177-p.y*19,p.z*177+p.y*123);
  col=col*(1+tex*s*.24f*sat(1.5f-z*.014f));
- for(auto &light:lights){V v=(p-light.p);float l=v.dot(v)/(light.r*light.r); if(l<1)col+=light.c*(sq(1-l)/(1+l*7));}
+ for(auto &light:lights){V v=(p-light.p);float l=v.dot(v)/(light.r*light.r); if(l<1)col+=light.c*(sq(1-l)/(1+l*7)*(light.r<0?dusk:1));}
  }
  float v=atten(z*fog*(1+.29f*sat((10-p.y)*.083f)));
  V mist=haze*(.86f+.14f*sat(p.y*.023f))+V(120,156,208)*flash;
@@ -180,8 +184,8 @@ void sprite(Sprite a){
  float size=max(.7f,a.size*f*s.z);if(size>W*1.38f)return; a.alpha*=sm(1.37f,.47f,size/W)*sm(.28f,1.6f,v.z);
  int L=max(0,int(s.x-size)),U=max(0,int(s.y-size)),B=min(H,int(s.y+size+1)),G=min(W,int(s.x+size+1));float sc=1/size;
  for(int j=U;j<B;j++)for(int i=L;i<G;i++){int k=j*W+i;float d=sq((i+.5f-s.x)*sc)+sq((j+.5f-s.y)*sc);if(d>=1||buf[k].z*v.z>1.05f+a.size*.33f*s.z)continue;
- float fade=sat((1.05f+a.size*.33f*s.z-buf[k].z*v.z)*17);float t=a.alpha*sq(1-d)*fade;
- if(a.type==0)pic[k]+=a.c*(t/(1+10*d));
+ float fade=sat((1.05f+a.size*.33f*s.z-buf[k].z*v.z)*17);float t=a.alpha*sq(1-d)*fade*(a.type==2?dusk:1);
+ if(a.type!=1)pic[k]+=a.c*(t/(1+10*d));
  else pic[k]=mix(pic[k],a.c,t);
  }
 }

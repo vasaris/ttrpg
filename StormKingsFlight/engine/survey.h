@@ -189,7 +189,9 @@ inline unsigned gridSeed(int x,int y){
  unsigned k=unsigned(x)*0xb58d05f1u+unsigned(y)*0xf2565d6fu+291;
  k^=k>>16;k*=0x7feb352du;k^=k>>15;k*=0x846ca68bu;k^=k>>16;return k;
 }
+bool damp; // the last terrain colour was open water
 V terrainColor(Sample s,float a,float b,float step){
+ damp=false;
  float x=a+ox,z=b+oz;
  float h=s.h,shade=(noise(x*.021f,z*.021f)*.14f+noise(x*.002f,z*.002f)*.23f)*sm(135,9,step);
  shade+=noise(x*.00012f,z*.00012f)*.095f*sm(6100,73,step);
@@ -202,11 +204,11 @@ V terrainColor(Sample s,float a,float b,float step){
  if(h<20)c=mix(c,rgb(0xc8b98e),sm(20,0,h));
  c=mix(c,snow,s.ice*.96f);
  if(s.road<max(3.8f,min(21.f,step*.64f))&&s.ice<.97f)c=rgb(0xad895e);
- if((s.river<max(40.f,min(360.f,step*.69f))&&h>0&&near!=0&&near!=5&&near!=4&&near!=3&&near!=1&&near!=9&&near!=14&&near!=7&&near!=8)||h<0)c=rgb(0x276279);
+ if((s.river<max(40.f,min(360.f,step*.69f))&&h>0&&near!=0&&near!=5&&near!=4&&near!=3&&near!=1&&near!=9&&near!=14&&near!=7&&near!=8)||h<0){c=rgb(0x276279);damp=true;}
  if(near==16&&h<0)c=rgb(0x477780);
  return c*(1+shade*.72f);
 }
-struct Node {V p,c;};
+struct Node {V p,c;float wet;};
 // Each outer edge uses exactly the next ring's interpolation. No overlap or skirt.
 void terrain(float xc,float zc,float step,int levels){
  constexpr int r=20;
@@ -215,7 +217,8 @@ void terrain(float xc,float zc,float step,int levels){
   auto pt=[&](int i,int j){
    float x=xc+i*step,z=zc+j*step;
    Sample a=field(x,z,step);
-   return Node{{x,a.h-oy,z},terrainColor(a,x,z,step)};
+   V c=terrainColor(a,x,z,step);
+   return Node{{x,a.h-oy,z},c,damp?1.f:0.f};
   };
   for(int j=-r;j<=r;j++){
    for(int i=-r;i<=r;i++){
@@ -228,6 +231,7 @@ void terrain(float xc,float zc,float step,int levels){
     auto l=cur[i+r-1],b=prev[i+r],d=prev[i+r-1];
     V shade=(s.c+l.c+b.c+d.c)*.25f;
     if(s.p.y<sea-6&&l.p.y<sea-6&&d.p.y<sea-6&&b.p.y<sea-6)continue;
+    Mat soil(s.wet+l.wet+b.wet+d.wet>=2?8:1);
     quad(d.p,b.p,s.p,l.p,shade);
    }
    for(int i=0;i<=2*r;i++)prev[i]=cur[i];
@@ -235,6 +239,7 @@ void terrain(float xc,float zc,float step,int levels){
  }
 }
 void miniatureTree(V p,float h,bool cold,bool tiny){
+ Mat leaf(2,.45f);
  V c=cold?rgb(0x93aead):rgb(0x295742)*R(.71,1.32);
  if(!tiny)cyl(p-Y*.25,h*.66,h*.034,h*.014,wood,4);
  for(int j=0;j<(tiny?1:3);j++){
@@ -269,6 +274,7 @@ void scatter(float cx,float cz,float d){
     }else miniatureTree(p-Y*min(1.8f,dist*.002f),h*(level==2?1.38f:1.f),s.ice>.6f,level>0);
    }else if(level==0&&risk>.92f)rock(p-Y*.33f,V(1.7,.96,1.41)*R(.31,1.55),s.sand>.4?rgb(0xb67043):stone*.73f,5);
    else if(level==0&&s.sand<.33&&s.ice<.67&&d<58&&dist<86){
+    Mat leaf(2,.9f);
     for(int j=0;j<21;j++){
      V v=p+rad(R(0,tau),R(1,4));v.y=field(v.x,v.z).h-oy;
      V w=rad(j*1.8,.12);tri(v-w,v+w,v+Y*R(.28,.88)+w*.52,rgb(0xa3a552)*R(.7,1.36));
@@ -297,7 +303,7 @@ void lodHouse(V p,float s,float a,V roof){
   V q=p+Y*5*s+w*4*k;
   tri(q+u*3,q-u*3,q+Y*3*s,stone);
   quad(p+Y*5*s+u*(k*3.4)+w*4.4,p+Y*5*s+u*(k*3.4)-w*4.4,p+Y*s*8-w*4.4,p+Y*s*8+w*4.4,roof);
-  box(q-Y*2*s+w*.053*k,V(1,1.52,.09)*s,fire,a);
+  {Mat pane(5);box(q-Y*2*s+w*.053*k,V(1,1.52,.09)*s,fire,a);}
  }
 }
 void outpost(int i){
@@ -483,7 +489,9 @@ EXPORT(landscape) float* landscape(float x,float y,float z,float length,float da
  const bool local=i>=0&&d<540;
  if(!local){
   id=6;setup();
-  if(theme==8||theme==13||theme==18||theme==20){id=theme;setup();}
+  // Open sea is calm by default. Storms belong to the weather and to the Purple Rocks.
+  if(theme==8||theme==13||theme==20||(theme==18&&(i==18||i==19||i==16)&&d<3600)){id=theme;setup();}
+  if(theme==8)mass=.3f;
   if(theme==0||theme==4){cover=.01;haze=V(216,211,184);sun=V(-.46,.38,.84).unit();}
   if(theme==16){id=16;setup();}
   if(i>=0){
@@ -532,11 +540,10 @@ EXPORT(landscape) float* landscape(float x,float y,float z,float length,float da
  // A logical active sea marker is independent of the rebase altitude.
  if(sea<-999&&!deep&&a.h<0)sea=-oy;
  layer=deep?16:i==16?18:local?i:theme==14?6:theme;
- // Daylight changes slowly in open country and leaves the interiors alone.
- if(!local&&!deep&&theme!=18){
-  float sunset=.5f+.5f*sinf(day*.002f+x*.000001f+ox*.000001f);
-  glare=mix(glare,V(370,193,84),sunset*.45f);
-  haze=mix(haze,V(245,187,135),sunset*.36f);
+ // Interiors and set pieces keep their authored light. Everywhere else follows the clock.
+ {
+  bool set=i==9||i==14||i==16||i==17||i==18||i==19||((i==5||i==21)&&staged(i));
+  fixedLight=deep?1:set?sm(1360,540,d):0;nightSet=i==17?1:0;keep();
  }
  center=V(x,y+10-min(90.f,clearance*.44f),z+26);shadext=clamp(176.f+clearance*1.7f,176.f,1300.f);
  drawDist=clamp(6.0f/max(.0000001f,fog),1100.f,2350000.f);
@@ -582,6 +589,45 @@ EXPORT(landscape) float* landscape(float x,float y,float z,float length,float da
  idx=0;val(sun);val(haze);val(high);val(cloud);val(water);val(glare);
  val(fog);val(sea);val(storm);val(cover);val(shad);val(glow);val(fx);val(mass);val(scat);
  idx=37;val(center);val(shadext);val(drawDist);val(theme);val(layer);val(a.h-oy);val(ox);val(oz);
+ return info;
+}
+// hour 0..24, phase of the moon 0..1 (0.5 is full), the rest are weather amounts 0..1.
+EXPORT(clock) float* clock(float hour,float phase,float gloom,float rain,float snowfall,float murk,float aur,float gale){
+ const float H=(hour-12)*(pi/12),sp=.766f,cp=.643f;
+ auto orbit=[&](float h,float sd){float cd=sqrtf(1-sd*sd);return V(-cd*sinf(h),sp*sd+cp*cd*cosf(h),cp*sd-sp*cd*cosf(h));};
+ V s=orbit(H,.208f),m=orbit(H-phase*tau,-.09f);
+ float lit=.5f-.5f*cosf(phase*tau);
+ float sunK=sm(-.04f,.1f,s.y),below=sm(-.03f,-.12f,s.y),moonK=sm(0,.14f,m.y)*lit*below;
+ float light=sm(-.12f,.22f,s.y),tw=sm(-.2f,-.02f,s.y)*sm(.36f,.04f,s.y),open=1-gloom;
+ V warm=mix(V(1.3f,.6f,.26f),V(1),sm(.02f,.38f,s.y));
+ V key=sunK>0?s:m;key.y=max(key.y,.07f);key=key.unit();
+ V A=mix(V(.085f,.115f,.2f)+V(.03f,.04f,.07f)*lit,noon.amb,light);
+ A=mix(A,A*V(1.06f,.9f,.84f),tw);A=mix(A,grey(A)*.9f,gloom*.6f);
+ V D=noon.dir*warm*(sunK*(1-gloom*.78f))+V(.2f,.28f,.45f)*(moonK*(1-gloom*.85f));
+ V hz=mix(V(11,17,33),noon.haze,light);hz=mix(hz,V(250,146,84),tw*.72f*open);
+ V hi=mix(V(3,6,17),noon.high,light);hi=mix(hi,V(62,58,112),tw*.45f);
+ V cl=mix(V(16,21,37),noon.cloud,light);cl=mix(cl,V(255,140,104),tw*.62f*open);
+ V gl=noon.glare*warm*sm(-.1f,.04f,s.y)+V(86,104,150)*(lit*below*sm(0,.1f,m.y));
+ V wa=mix(V(3,9,20),noon.water,light);
+ // The palettes were painted for a low sun. Near noon the sky is bluer and the light whiter.
+ float zen=sm(.52f,.8f,s.y);
+ hz=mix(hz,V(204,218,230),zen*.5f);hi=mix(hi,V(40,96,168),zen*.45f);cl=mix(cl,V(246,247,250),zen*.5f);
+ D=mix(D,grey(D)*V(1.02f,.99f,.93f),zen*.5f);
+ hz=mix(hz,grey(hz)*.84f,gloom*.8f);hi=mix(hi,grey(hz)*.7f,gloom*.86f);cl=mix(cl,grey(cl)*.6f,gloom*.85f);
+ gl=gl*(1-gloom*.86f);wa=mix(wa,grey(wa)*.8f,gloom*.5f);
+ const float k=fixedLight,free=1-k,night=1-sm(-.16f,.06f,s.y);
+ sun=mix(key,noon.sun,k).unit();amb=mix(A,noon.amb,k);dir=mix(D,noon.dir,k);
+ haze=mix(hz,noon.haze,k);high=mix(hi,noon.high,k);cloud=mix(cl,noon.cloud,k);glare=mix(gl,noon.glare,k);water=mix(wa,noon.water,k);
+ sunAt=mix(s,noon.sun,k).unit();moonAt=m;
+ fog=noon.fog+free*(murk*.0022f+rain*.00035f+snowfall*.0006f);
+ cover=noon.cover+(gloom*.45f-aur*night*.4f)*free;storm=max(noon.storm,gale*free);
+ fx=noon.fx;mass=noon.mass;
+ if(k<.5f){if(rain>.03f){fx=2;mass=.25f+rain*1.3f;}else if(snowfall>.03f){fx=1;mass=.2f+snowfall*1.5f;}}
+ dusk=mix(night,nightSet,k);
+ idx=0;val(sun);val(haze);val(high);val(cloud);val(water);val(glare);val(fog);
+ info[20]=storm;info[21]=cover;info[24]=fx;info[25]=mass;
+ idx=47;val(amb);val(dir);val(sunAt);val(moonAt);val(dusk);val(tw*free);val(lit);val(aur*night*open*free);
+ val(rain*free);val(snowfall*free);val(gloom*free);val(hour);val(k);val(murk*free);
  return info;
 }
 EXPORT(motionAt) int motionAt(float seconds,float worldSec){

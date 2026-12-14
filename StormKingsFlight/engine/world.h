@@ -26,24 +26,24 @@ void house(V p,float s,float a=0,int floors=2,bool frost=false,bool detail=true)
  float y=1.61f+i*2.98f;
  for(int l:{-1,1}){
  V m=q(l*1.85,y,k*3.99);block(m,V(1.03,1.4,.11),wood*.56f);
- block(m+w*k*.063,V(.77,1.16,.093),R()>.21?fire:slate);
+ {Mat pane(5);block(m+w*k*.063,V(.77,1.16,.093),R()>.21?fire:slate);}
  if(detail){block(m+w*k*.13,V(.078,1.22,.055),wood);block(m+w*k*.121,V(.85,.077,.04),wood);}
  V b=q(k*3.025,y,l*2.27);block(b,V(.17,1.37,1.05),wood*.57f);
- block(b+u*(k*.077),V(.086,1.11,.78),R()>.39?fire:slate);if(detail)block(b+u*(k*.139),V(.046,1.2,.087),wood);
+ {Mat pane(5);block(b+u*(k*.077),V(.086,1.11,.78),R()>.39?fire:slate);}if(detail)block(b+u*(k*.139),V(.046,1.2,.087),wood);
  }
  block(q(0,y+1.27,0),V(6.26,.2,8.18),wood);
  block(q(k*3.04,y,0),V(.16,2.93,.17),wood);
  if(detail){line(q(k*1.08,y-1.33,-4),q(k*2.97,y+1.33,-4),.085*s,wood);line(q(k*3.06,y-1.33,-1.81),q(k*3.06,y+1.13,0),.086*s,wood);}
  }}
  block(q(0,1.19,-4.01),V(1.4,2.35,.18),wood*.74f);
- block(q(0,h+1.27,-4.01),V(.8,.96,.12),fire);
+ {Mat pane(5);block(q(0,h+1.27,-4.01),V(.8,.96,.12),fire);}
  block(q(1.61,h+1.65,1.69),V(.85,4.23,.93),stone*.58f);
  block(q(1.61,h+3.69,1.69),V(1.09,.29,1.15),wood);
  if(detail&&R()>.4)smokes.push_back(q(1.61,h+3.99,1.69));
  if(detail){
  for(int k:{-1,1})for(int j=1;j<9;j++)block(q(k*j*.395,h+3.29-j*.398,0),V(.093,.083,9.02),roof*.64f);
  block(q(0,2.43,-4.34),V(2.07,.21,.84),roof);
- block(q(1.08,2.12,-4.33),V(.27,.53,.24),fire);flare(q(1.1,2.18,-4.59),fire,1.71*s,.34);}
+ {Mat glass(7);block(q(1.08,2.12,-4.33),V(.27,.53,.24),fire);}flare(q(1.1,2.18,-4.59),fire,1.71*s,.34,2);}
 }
 void tower(V p,float h,float r,V wall,V roof,bool spire=true){
  int n=16;
@@ -53,7 +53,7 @@ void tower(V p,float h,float r,V wall,V roof,bool spire=true){
  float a=i*tau/12;
  if(!spire)box(p+rad(a,r*1.06f,h+r*.32f),V(.32,.48,.29)*r,wall,a);
  if(i%2==0)for(float z:{.39f,.83f}){V q=p+rad(a,r*(1.012f-z*.076f),z*h);
- box(q,V(.26,.62,.093)*r,dark,a);box(q+rad(a,r*.045f),V(.137,.51,.061)*r,fire,a);}
+ box(q,V(.26,.62,.093)*r,dark,a);Mat pane(5);box(q+rad(a,r*.045f),V(.137,.51,.061)*r,fire,a);}
  }
  if(spire){
  V q=p+Y*(h+.15*r);cyl(q,r*.71f,r*1.41f,r*.89f,roof,16);cyl(q+Y*(r*.69),r*2.62,r*.91f,0,roof,16);cyl(q+Y*.69*r,r*.068,r*.98,r*.98,gold,16);
@@ -72,7 +72,7 @@ void blades(V p,float s){
 }
 void street(V p){
  cyl(p,3.31,.117,.079,wood);line(p+Y*3.2,p+Y*3.2+X*.79,.075,wood);
- V q=p+Y*2.81+X*.66;box(q,V(.29,.59,.34),fire);cyl(q+Y*.27,.22,.36,0,black,6);flare(q,fire,2.4,.4);flare(p+X*.67+Y*.27,fire,2.51,.085);
+ V q=p+Y*2.81+X*.66;{Mat glass(7);box(q,V(.29,.59,.34),fire);}cyl(q+Y*.27,.22,.36,0,black,6);flare(q,fire,2.4,.4,2);flare(p+X*.67+Y*.27,fire,2.51,.085,2);lamp(q,V(255,150,62),-9);
 }
 void wagon(V p,float a){
  V v=Z.rot(a),x=X.rot(a);box(p+Y*.92,V(1.69,.54,3.42),wood,a);
@@ -85,6 +85,7 @@ void wagon(V p,float a){
  for(float u:{-1.61f,-.51f,.51f,1.61f})line(m+v*u,b+v*u,.038,wood);}
 }
 void beast(V p,float yaw,float s,V col,float step,bool horns){
+ Mat hide(4);
  V a=X.rot(yaw)*s,d=Z.rot(yaw)*s,b=Y*s;
  orb(p+b*.76,V(.4,.43,.79)*s,col,8,5,yaw);
  V q=p+b*.98+d*.73;
@@ -98,6 +99,7 @@ void wall(V p,float w,float h=5){
  for(int j:{1,3})box(p+Y*h*j*.261-Z*.28,V(w,.32,.16),dark);
 }
 void cumulus(V p,float s){
+ Mat vapour(9);
  for(int j=0;j<12;j++){V q=p+V(R(-1,1),R(-.18,.13),R(-.67,.62))*s;float r=R(.29,.59)*s;
  orb(q,V(r,r*.68,r),rgb(0xe6e6ff)*R(.95,1.12),9,6,0,.089);flare(q-Y*r*.36f,V(236,221,238),r*1.64,.65,1);}
 }

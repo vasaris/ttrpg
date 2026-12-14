@@ -49,14 +49,21 @@ V cam,look,fw,rt,up,sun,amb,dir,haze,high,cloud,water,glare;
 float fog,sea=-5000,storm=0,flash=0,glow=1,cover=.04f,tex=1,scat=1,shad=1,expGain=1;
 struct Sprite{V p,c;float size,alpha;int type;};List<Sprite,5200> sprites;
 void flare(V p,V c,float s,float a=.5,int type=0){sprites.push_back({p,c,s,a,type});}
+float dusk=0; // 0 by day, 1 at night; lamps and windows follow it
 struct Lamp{V p,c;float r;};List<Lamp,256> lights;
 void lamp(V p,V c,float r){lights.push_back({p,c,r});}
 V fire(430,221,69),ice(117,323,401),wood=rgb(0x684634),dark=rgb(0x362430),stone=rgb(0xb4ac9f),gold=rgb(0xe9b658),white=rgb(0xefe7ce),red=rgb(0xb73626),slate=rgb(0x414460),black=rgb(0x202335),snow=rgb(0xf1fafc);
+// Light is no longer baked. A vertex carries albedo, a material tag and wind sway;
+// both renderers shade it from the face normal, so the sun can move without a rebuild.
+// Materials: 0 solid, 1 ground, 2 foliage, 3 cloth, 4 creature, 5 window, 6 flame, 7 lamp, 8 water, 9 cloud.
+// Only built things glow by colour alone. Bright wheat, snow and cloud are still lit by the sky.
+int mat=0;float flex=0;
+struct Mat{int m;float f;Mat(int a,float b=0):m(mat),f(flex){mat=a;flex=b;}~Mat(){mat=m;flex=f;}};
 void tri(V a,V b,V c,V col,float emit=0){
- V n=(b-a).cross(c-a).unit();V k=col*amb*(.68f+.32f*abs(n.y));V l=col*dir*max(0.f,abs(n.dot(sun)));
- if(emit>0||col.x>275||col.y>275||col.z>275){k=col*(emit?emit:1);l=0;}
  if(nv>1199996)return;
- auto u=compress(k),v=compress(l);
+ bool lit=emit>0||((mat==0||mat>=5&&mat<=7)&&(col.x>275||col.y>275||col.z>275));
+ if(emit>0)col=col*emit;
+ unsigned u=compress(col)|unsigned(mat)<<24,v=(lit?255u:0u)|unsigned(sat(flex)*255)<<8;
  geo[nv++]={a,u,v};geo[nv++]={b,u,v};geo[nv++]={c,u,v};
 }
 void quad(V a,V b,V c,V d,V col,float e=0){tri(a,b,c,col,e);tri(a,c,d,col,e);}
@@ -88,6 +95,10 @@ void torus(V p,V a,V b,float r,float th,V col,int n=24){
 }
 
 int fx=0;float mass=1;
+// One bit per tour stop: whether its story scene is being played or the place is at peace.
+unsigned saga=~0u;
+inline bool staged(int i){return i>=0&&i<32&&(saga>>i&1);}
+EXPORT(stage) void stage(unsigned bits){saga=bits;}
 inline float pow4(float a){return sq(sq(a));}
 void setup(){
  sea=-5000;storm=flash=0;glow=1;cover=.04f;tex=1;scat=shad=expGain=mass=1;fx=0;
@@ -121,6 +132,12 @@ void setup(){
  case 18:case 19:sea=0;sun=V(-.75,.52,.71).unit();amb=V(.34,.4,.56);dir=V(.35,.4,.48);haze=V(98,120,149);high=V(13,19,44);cloud=V(62,63,84);cover=.3;glare=V(58,84,110);fog=.012;water=V(9,25,52);fx=2;mass=.59f;storm=1;break;
  }
 }
+// Each palette above is a place at its best hour. The clock keeps a copy of it
+// and derives dawn, dusk, night and weather from that copy for both renderers.
+struct Look{V sun,amb,dir,haze,high,cloud,water,glare;float fog,cover,mass,storm;int fx;};
+Look noon;float fixedLight=0,nightSet=0;V sunAt,moonAt;
+void keep(){noon={sun,amb,dir,haze,high,cloud,water,glare,fog,cover,mass,storm,fx};}
+inline V grey(V c){return V((c.x+c.y+c.z)*.3333f);}
 float road(float z){return id==0?3*sinf(z*.076f)-1.7f*cosf(z*.14f):id==4?3*sinf(z*.056f):0;}
 float land(float x,float z){
  float q=fabsf(x-road(z)),h=fb(x*.03f,z*.03f)*8+fb(.082f*x,.082f*z)*1.1f;
@@ -176,9 +193,9 @@ void pine(V p,float h,bool frost=false,bool far=false){
  V col=rgb(0x224639)*R(.72,1.39);if(frost)col=rgb(0x345065);
  float r=h*R(.112,.18);
  rod(p-Y*.8f,p+Y*h*.87f,h*.022f,h*.009f,wood*.67f,5,false);
- int m=far?3:6,n=far?6:9;
+ int m=far?3:6,n=far?6:9;Mat leaf(2);
  for(int j=0;j<m;j++){
- float u=float(j)/m;float w=(1-u*.62f)*r,base=h*(.175f+u*.653f);
+ float u=float(j)/m;flex=.3f+.7f*u;float w=(1-u*.62f)*r,base=h*(.175f+u*.653f);
  V tip=p+Y*(j==m-1?h:base+h*.284f);
  V a=p+rad(0,w,base);
  for(int i=1;i<=n;i++){
@@ -200,9 +217,10 @@ void oak(V p,float h,V c,int m=7){
  for(int j=0;j<m;j++){
  float a=j*2.4f;V q=p+rad(a,h*R(.16,.31),h*(.45f+.47f*j/m));
  rod(p+Y*h*(.29f+.32f*j/m),q,h*.021f,h*.009f,wood,5);
- rock(q,V(.235,.22,.245)*h,c*R(.81,1.27),6);
+ {Mat leaf(2,.75f);rock(q,V(.235,.22,.245)*h,c*R(.81,1.27),6);}
  }}
 void grass(int n,float w,float len,V col,float ht=1){
+ Mat leaf(2,.9f);
  for(int i=0;i<n;i++){
  float z=R(-6,len),x=R(-w,w);if(w>0&&(id==0||id==4||id==5)&&abs(x-road(z))<3.12f)continue;
  V p=ground(x,z)-Y*.06f;float h=R(.15,.64)*ht;V c=col*R(.57,1.4);
@@ -224,6 +242,7 @@ void plume(V p,float size=1){
  flare(p+V(u*u*4+.28f*sinf(8*u+T),u*6,sinf(u*6)*.41f)*size,(id==5?V(49,36,50):V(179,175,167)),(.61f+u*2.22f)*size,.37f*(1-u),1);}
 }
 void actor(V p,float yaw,float s,V cloak,float phase,int kind=0){
+ Mat hide(4);
  V a=X.rot(yaw)*s,b=Y*s,d=Z.rot(yaw)*s;
  auto v=[&](float x,float y,float z){return p+a*x+b*y+d*z;};
  float step=sinf(phase),bounce=.036f*abs(step);V skin=kind==1?rgb(0x7199b5):kind==2?rgb(0x664445):kind==3?rgb(0x9d9189):kind==4?rgb(0x91a14c):rgb(0xe7ab76);
