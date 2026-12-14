@@ -193,16 +193,22 @@ void moveEarly(){
  }
  if(id==2){
  cam=curve({-35,10,-17},{-31,23,25},{-40,33,82},{21,52,115},t);look={0,25+9*t,66};bank=-.17*sinf(t*7);
- actor({-12,9.6f,56},pi*.85f,5.2f,rgb(0x5d6fb0),.4f+.2f*sinf(T*.5f),5);tag({-12,20.2f,56},0);
+ // The book dresses him in a billowing purple robe with gold stars.
+ actor({-12,9.6f,56},pi*.85f,5.2f,rgb(0x6a3d9a),.4f+.2f*sinf(T*.5f),5);tag({-12,20.2f,56},0);
+ {V o={-12,9.6f,56},a=X.rot(pi*.85f)*5.2f,d=Z.rot(pi*.85f)*5.2f;
+ for(int i=0;i<10;i++){float an=i*2.4f,h=i<7?.84f+.08f*i:.5f+.07f*(i-7);
+  V q=i<7?a*(sinf(an)*.36f)+d*(cosf(an)*.36f):a*((i-8)*.2f)-d*.42f;
+  orb(o+q+Y*(5.2f*h),V(.15f),gold,5,3);}}
  birds({-32+T*6,24+T,45},6,2.4,white*.74f);
  }
  if(id==3){
  cam=curve({-12,2,-10},{7,3,26},{-4,3,38},{2,11,72},t);
  look=curve({-5,5,15},{1,4,38},{-3,4,50},{3,8,93},t);bank=.111*cosf(9*t);
  if(staged(3)){
- for(int i=0;i<5;i++)actor({(i%2?-1:1)*(6.f+3*i),0,30.f+i*3+T*.72f},pi+i*.48,4.26,slate,T*1.54+i,1);
- tag({6,8.6f,30+T*.72f},1);
- for(int j=0;j<8;j++)beast({-11.f+j*3.7f,0,29.f-j*1.7f-T*1.28f},2.7,1.47,snow,T*6+j,false);
+ // Drufi walks to the gate with a bodyguard on each side and her two winter wolves; more of the twelve close in behind.
+ for(int i=0;i<5;i++){lady=i<2;actor({(i%2?-1:1)*(6.f+3*i),0,30.f+i*3+T*.72f},i?(i%2?.18f:-.18f)*(i<3?1:2):0,4.26,slate,T*1.54+i,1);}
+ lady=false;tag({6,8.6f,30+T*.72f},1);
+ for(int k:{-1,1})brute({6+k*3.3f,0,34.5f+T*.72f},0,2.2f,snow,T*4.2f+k,1);
  }
  actor({-2.6f,0,53},pi,1,rgb(0x3d4a6a),.2f);tag({-2.6f,2.15f,53},2);
  actor({2.3f,0,52.4f},pi,.8f,rgb(0x7a4a2a),.2f,11);tag({2.3f,1.9f,52.4f},3);
@@ -213,19 +219,41 @@ void moveEarly(){
  float x=road(z);cam={x+sm(.29,1,t)*3.5f,2.14f+9.3f*sm(.18,.83,t),z};look={road(z+17)-3+sm(.35,1,t)*6,2.81f+4*t,z+19};bank=-.19f*sinf(t*6);
  for(int j=0;j<13;j++)beast({R(5.6,17),.2,R(13,43)},R(-2,2),1.21,j%2?white:wood,j+T*1.1,true);
  for(int i=0;i<9;i++){float q=13+i*5+T;actor({road(q)-1.8f,.07,q},.04,.95,i%2?red:rgb(0x44706d),T*5+i);}
- if(staged(4))actor({-10,0,64-T},pi,3.72,rgb(0x8e5640),T*2,8);birds({28-T*6,11,57},20,.61);
+ if(staged(4)){
+ // One of the gangs runs through the wheat toward the abbey: two ogres, four bugbears, ten goblins.
+ // Lob and Ogg, who came over the wall after them, bring up the rear.
+ actor({-10,0,58+T},0,3.72,rgb(0x8e5640),T*2,8);tag({-10,7.7f,58+T},24);
+ actor({-15.5f,0,52+T*.9f},.06f,3.5f,rgb(0x7a5a3a),T*2+2,8);tag({-15.5f,7.3f,52+T*.9f},25);
+ for(int i=0;i<2;i++)actor({-6.f-i*7,0,62.f-i*2+T*1.2f},0,1.75f,rgb(0x6b5a34),T*3+i,10);
+ for(int i=0;i<4;i++)actor({-4.5f-i*2.5f,0,66.f-(i%2)*2+T*1.5f},0,1.2f,rgb(0x5a3f26),T*5+i,4);
+ for(int i=0;i<10;i++)actor({-3.f-i*1.3f,0,70.f-(i%3)*1.7f+T*1.8f},0,.68f,rgb(0x635637),T*8+i,4);
+ }
+ birds({28-T*6,11,57},20,.61);
  treant({-7,0,96},pi*.9f,1.15f,.3f*sinf(T*.6f));tag({-7,9,96},5);
  lady=true;actor({3,0,99},pi,1,rgb(0x3a4f8a),.2f);lady=false;tag({3,2.15f,99},6);actor({5.2f,0,101},pi,1.04f,rgb(0x8a6a3a),.2f);tag({5.2f,2.2f,101},7);
  }
  if(id==5){
  cam={1.5f*sinf(6*t),2.55f+6*sm(.36,.93,t),z};look={-3*sinf(6*t),3.41f+2.9f*t,z+16};bank=.125*sinf(8*t);
- lady=true;actor({-1.7f,.03f,69},pi,1,rgb(0x2f5a8a),.2f);lady=false;tag({-1.7f,2.15f,69},8);
- actor({1.9f,.03f,71},pi,1.02f,rgb(0x8a3a2a),.2f);tag({1.9f,2.2f,71},9);
- lady=true;actor({.3f,.03f,75},pi,.98f,rgb(0x5a6a3a),.2f);lady=false;tag({.3f,2.1f,75},10);
+ // The lord protector and two townsfolk. On a quiet day they greet the traveller; in the raid they stand in the street and face it.
+ {float turn=staged(5)?0:pi;
+ lady=true;actor({-2.2f,.03f,13},turn,1,rgb(0x2f5a8a),.2f);lady=false;tag({-2.2f,2.15f,13},8);
+ actor({3.4f,.03f,11.5f},turn,1.02f,rgb(0x8a3a2a),.2f);tag({3.4f,2.2f,11.5f},9);
+ lady=true;actor({-.9f,.03f,9.5f},turn,.98f,rgb(0x5a6a3a),.2f);lady=false;tag({-.9f,2.1f,9.5f},10);}
  if(!staged(5))for(int j=0;j<18;j++){float z=22+fmodf(R(0,84)+(j%2?T:-T)*1.1f+840,84.f);actor({(j%2?1:-1)*R(1.3,3.7),.03,z},j%2?0:pi,R(.79,1.04),j%3?slate:red,T*5+j);}
  else for(int j=0;j<36;j++){
  float u=R(22,106)-T*2.56;actor({(j%2?1:-1)*R(1.3,3.7),.03,u},pi,R(.79,1.04),j%2?red:slate,T*9+j);}
- if(staged(5))for(int i=0;i<3;i++)actor({i%2?-3.95f:4.2f,0,48.f+i*18-T*.68f},pi,4.15,black,T*2+i,2);
+ if(staged(5)){
+ // Okssort and Ildmane, who carries the rod. Orogs in plate clear the way, orcs ride axe beaks, magmins run to the houses.
+ float adv=T*.68f;
+ actor({4.2f,0,50-adv},pi,4.15,black,T*2,2);tag({4.2f,8.5f,50-adv},26);
+ lady=true;actor({-3.95f,0,66-adv},pi,4.05f,black,T*2+1,2);lady=false;tag({-3.95f,8.3f,66-adv},27);
+ {float st=sinf(T*2+1);V hand={-3.95f-.391f*4.05f,(.826f+.036f*fabsf(st))*4.05f,66-adv-4.05f*(.098f-.28f*st)};
+ rod(hand-Y*.35f,hand+V(-.15f,3.f,-1.f),.1f,.13f,gold,6);flare(hand+V(-.15f,3.1f,-1.f),fire,1.2f,.4f);}
+ for(int i=0;i<5;i++)actor({-4.4f+i*2.2f,0,41.f-(i%2)*1.6f-adv},pi,1.16f,rgb(0x4d525c),T*4+i,9);
+ static const float rx[6]={-1.4f,1.6f,-2.8f,2.7f,-.6f,1.2f},rz[6]={38,37,34.5f,33.5f,31,29.5f};
+ for(int i=0;i<6;i++){V q={rx[i],0,rz[i]-adv*1.5f};axebeak(q,pi,1.25f,T*7+i);actor(q+Y*1.1f,pi,.92f,rgb(0x6a3a2a),0,9);}
+ for(int i=0;i<12;i++){float g=i<6?1:-1;magmin({g*(1.5f+(i%6)*.75f)+.4f*sinf(T*2+i),0,(i<6?46.f:62.f)-(i%3)*1.9f-adv*1.2f},pi+.4f*sinf(T+i),1.15f,T*9+i);}
+ }
  if(staged(5))for(int j=0;j<5;j++){
  V p((j%2?1:-1)*6.7f,1.2f,24.f+j*13);
  plume(p+Y*3,2.6);

@@ -30,8 +30,17 @@ assert.equal(Saga.chapters.length,12);
 for(const e of Saga.events){
  assert.ok(e.at>=0&&e.at<22&&e.name&&e.text.length>40);
  assert.equal(e.ch,Saga.chapterOf(e.at),'event and stop disagree at '+e.at);
+ assert.match(e.ref,/^с\. \d+/,'no book pages for '+e.name);
+ for(const c of e.cast||[])assert.ok(c.length===3&&/[А-я]/.test(c[0])&&/^[A-Za-z’ ]+$/.test(c[1])&&c[2],'cast of '+e.name);
 }
-assert.equal(new Set(Saga.events.map(e=>e.at)).size,Saga.events.length);
+// One card per stop, plus endings that stay hidden until the group has left the chapter behind.
+const main=Saga.events.filter(e=>!e.after);
+assert.equal(new Set(main.map(e=>e.at)).size,main.length);
+for(const e of Saga.events.filter(e=>e.after)){
+ assert.ok(!Saga.seen(e,e.ch)&&Saga.seen(e,e.ch+1)&&Saga.seen(e,12),'ending shown too early: '+e.name);
+ assert.equal(Saga.at(e.at,e.ch).length,1);assert.equal(Saga.at(e.at,12)[0].after,undefined);
+}
+assert.equal(Saga.names.length,28);
 for(const k in Saga.rulers)assert.ok(N.extra.some(e=>e[1]===k),'no such seat '+k);
 assert.equal(new Set(N.spots.map(p=>p.join(','))).size,N.spots.length);
 close(285*N.U,200*N.mile);

@@ -5,7 +5,7 @@ const q=new URLSearchParams(location.search);
 const loc=[
  ['Лес Ардип','Ardeep Forest',246],['Найтстоун','Nightstone',293],['Башня Зефироса','Tower of Zephyros',274],['Брин-Шандер','Bryn Shander',260],
  ['Золотые Поля','Goldenfields',272],['Трибор','Triboar',271],['Каменный мост','Stone Bridge',258],['Древо Праотца','The Grandfather Tree',284],
- ['Хребет Мира','Spine of the World',297],['Око Всеотца','Eye of the All-Father',301],['Воронья скала','Raven Rock',296],['Градд Хог','Grudd Haug',241],
+ ['Хребет Мира','Spine of the World',297],['Око Всеотца','Eye of the All-Father',301],['Воронья скала','Raven Rock',296],['Грудд Хауг','Grudd Haug',241],
  ['Ущелье Мёртвых Камней','Deadstone Cleft',243],['Свардборг','Svardborg',259],['Айронслаг','Ironslag',256],['Лин Армаал','Lyn Armaal',322],
  ['Мальстрём','Maelstrom',288],['Яртар · «Великая дама»','Yartar · The Grand Dame',262],['Пурпурные скалы','The Purple Rocks',179],['«Моркот»','The Morkoth',327],
  ['Аскор','Ascore',306],['Погибель пустыни','Doom of the Desert',437]
@@ -125,16 +125,17 @@ function renderSaga(){
  Saga.chapters.forEach(([ru,en],i)=>{
   if(!Saga.open(i+1,progress))return;
   const head=document.createElement('h3');head.innerHTML='Глава '+(i+1)+' · '+ru+'<small>'+en+'</small>';box.append(head);
-  for(const e of Saga.events.filter(e=>e.ch===i+1)){
-   const card=document.createElement('article');card.id='tale'+e.at;
-   card.innerHTML='<h4>'+e.name+'</h4><p>'+e.text+'</p>'+(e.cast?'<ul>'+e.cast.map(c=>'<li>'+c+'</li>').join('')+'</ul>':'')+
-    '<div class="go"><button data-go="map">На карте</button><button data-go="fly">Перенестись</button></div>';
+  for(const e of Saga.events.filter(e=>e.ch===i+1&&Saga.seen(e,progress))){
+   const card=document.createElement('article');if(!e.after)card.id='tale'+e.at;
+   card.innerHTML='<h4>'+e.name+(e.after?'<small>чем кончилось</small>':'')+'</h4><p>'+e.text+'</p>'+
+    (e.cast?'<ul>'+e.cast.map(([ru,en,role])=>'<li><b>'+ru+'</b> <i lang="en">'+en+'</i>'+(role?' · '+role:'')+'</li>').join('')+'</ul>':'')+
+    '<div class="go"><button data-go="map">На карте</button><button data-go="fly">Перенестись</button><span class="ref">Книга: '+e.ref+'</span></div>';
    card.querySelector('[data-go=map]').onclick=()=>{saga.close();show(catalog).then(()=>atlas.pick(e.at))};
    card.querySelector('[data-go=fly]').onclick=()=>{saga.close();visit(e.at)};
    box.append(card);
   }
  });
- const ahead=Saga.events.filter(e=>!Saga.open(e.ch,progress)).length;
+ const ahead=Saga.events.filter(e=>!Saga.seen(e,progress)).length;
  if(ahead){const p=document.createElement('p');p.className='hush';p.textContent='Впереди ещё '+ahead+' '+plural(ahead)+'. Они откроются, когда вы до них дойдёте.';box.append(p)}
 }
 // Sky panel: the hour, how fast time runs and the weather.
@@ -444,8 +445,8 @@ const encounters=[
  ['Паломники','Впереди путники в дорожных плащах.'],
  ['Стадо лосей','Вожак ведёт стадо поперёк ветра.'],
  ['Скальные кошки','Светлые спины мелькают среди камней.'],
- ['Ледяные великаны','Дозор возвращается с перевала.'],
- ['Холмовые великаны','Трое великанов идут по следу стада.'],
+ ['Ледяные великаны','Налётчики высматривают хутор или караван.'],
+ ['Холмовые великаны','Великаны ищут хутор, который можно обобрать.'],
  ['Обоз из Трибора','Фургон с полотняным верхом сопровождают двое путников.'],
  ['Змей в небе','В небе расправляются огромные крылья.'],
  ['Воздушный корабль','На палубе дирижабля зажгли огни.'],

@@ -249,6 +249,10 @@ body.clean #labels,body.clean #lore{display:none}
 #sagaList p{margin:0 0 7px;font-size:.9rem;line-height:1.5;color:#e1e9e9}
 #sagaList ul{margin:0 0 9px;padding:0;list-style:none;font-size:.82rem;color:#cbd6d8}
 #sagaList li{padding:1px 0}
+#sagaList li b{font-weight:600;color:#eef3f2}
+#sagaList li i{font-style:normal;color:#9fb0b6;font-size:.76rem;letter-spacing:.01em}
+#sagaList h4 small{font:.68rem system-ui;color:#0b1924;background:var(--gold);border-radius:3px;padding:1px 6px;margin-left:8px;vertical-align:middle;letter-spacing:.03em}
+#sagaList .ref{font-size:.74rem;color:#9fb0b6;margin-left:auto;align-self:center;white-space:nowrap}
 #sagaList .go{display:flex;gap:8px;flex-wrap:wrap}
 #sagaList .go button{font-size:.8rem;padding:6px 11px;border:1px solid #d9caa96e;border-radius:6px}
 #sagaList .go button:hover{border-color:var(--gold)}

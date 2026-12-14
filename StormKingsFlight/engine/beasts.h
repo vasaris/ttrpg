@@ -116,3 +116,38 @@ void turtle(V p,float yaw,float s,float phase){
  }
  for(int j=0;j<14;j++)flare(p+rad(j*.45f+yaw,s*4.6f)+Y*.2f,snow,s*1.6f,.3f,1);
 }
+// Axe beak: a tall flightless bird with a wedge of a beak. Orcs ride them into Triboar.
+void axebeak(V p,float yaw,float s,float phase){
+ Mat hide(4);
+ V a=X.rot(yaw)*s,d=Z.rot(yaw)*s,b=Y*s,plume=rgb(0x8c6b3f);
+ V body=p+b*1.12f;
+ orb(body,V(.3f,.34f,.52f)*s,plume,8,5,yaw);
+ V neck=body+d*.4f+b*.18f,head=neck+d*.22f+b*.66f;
+ rod(neck,head,.12f*s,.08f*s,plume*.92f,6);
+ orb(head,V(.12f,.13f,.16f)*s,plume*1.08f,6,4,yaw);
+ V tip=head+d*.46f-b*.12f;
+ for(int k:{-1,1}){
+  tri(head+b*.13f+d*.08f,tip,head+a*k*.04f+d*.1f,gold);tri(head-b*.15f+d*.08f,tip,head+a*k*.04f+d*.1f,gold*.8f);
+  float ph=phase+(k>0?0:pi);
+  V hip=body+a*k*.15f-b*.2f,foot=p+a*k*.15f+d*(sinf(ph)*.38f)+b*(.04f+.14f*max(0.f,cosf(ph)));
+  V knee=mix(hip,foot,.5f)-d*.15f;
+  rod(hip,knee,.1f*s,.055f*s,plume*.8f,5);rod(knee,foot,.045f*s,.04f*s,gold*.7f,5);
+  tri(body-d*.42f+b*.1f,body-d*.95f+b*.34f+a*k*.22f,body-d*.9f+b*.05f,plume*.78f);
+ }
+ flare(p+Y*.04f,V(26,18,28),.6f*s,.4f,1);
+}
+// Magmin: a crust of black rock around a small fire.
+void magmin(V p,float yaw,float s,float phase){
+ V a=X.rot(yaw)*s,d=Z.rot(yaw)*s,b=Y*s,crust=rgb(0x2b1d1c);
+ V body=p+b*(.46f+.1f*fabsf(sinf(phase)));
+ {Mat hide(4);
+ orb(body,V(.22f,.26f,.2f)*s,crust,7,4,yaw);
+ for(int k:{-1,1}){
+  rod(body-b*.18f+a*k*.1f,p+a*k*.12f+d*(k*.18f*sinf(phase)),.065f*s,.05f*s,crust,5);
+  rod(body+a*k*.2f+b*.08f,body+a*k*.36f-b*.1f+d*.12f,.055f*s,.04f*s,crust,5);
+ }}
+ Mat flame(6);
+ orb(body+b*.36f,V(.17f,.19f,.17f)*s,fire,6,4,yaw);
+ rod(body+b*.48f,body+b*(.84f+.08f*sinf(phase*3)),.1f*s,0,V(391,91,8),5);
+ flare(body+b*.4f,fire,1.1f*s,.28f);
+}
