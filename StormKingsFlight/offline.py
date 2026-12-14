@@ -15,7 +15,7 @@ s=s.replace('<link rel="stylesheet" href="style.css">','<style>'+style+'</style>
 previews=json.dumps([asset('views/%02d.webp'%i,'image/webp') for i in range(22)])
 data='<script>window.northBytes="'+raw('north.wasm')+'";window.northViews='+previews+';</script>'
 s=s.replace('</head>',data+'\n<!-- Cinzel font license\n'+(directory/'LICENSE.txt').read_text().replace('--','—')+'-->\n</head>')
-for k in ('render.js','sound.js','geography.js','atlas.js','music.js','navigation.js','flight.js'):
+for k in ('render.js','sound.js','saga.js','geography.js','climate.js','world.js','atlas.js','music.js','navigation.js','flight.js'):
     s=s.replace('<script src="'+k+'"></script>','<script>\n'+(directory/k).read_text()+'\n</script>')
 out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('StormKingsFlight.html')
 out.write_text(s)

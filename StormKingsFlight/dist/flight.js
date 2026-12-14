@@ -5,7 +5,7 @@ const q=new URLSearchParams(location.search);
 const loc=[
  ['Лес Ардип','Ardeep Forest',246],['Найтстоун','Nightstone',293],['Башня Зефироса','Tower of Zephyros',274],['Брин-Шандер','Bryn Shander',260],
  ['Золотые Поля','Goldenfields',272],['Трибор','Triboar',271],['Каменный мост','Stone Bridge',258],['Древо Праотца','The Grandfather Tree',284],
- ['Хребет Мира','Spine of the World',297],['Око Всеотца','Eye of the All-Father',301],['Воронья скала','Raven Rock',296],['Градд Хог','Grudd Haug',241],
+ ['Хребет Мира','Spine of the World',297],['Око Всеотца','Eye of the All-Father',301],['Воронья скала','Raven Rock',296],['Грудд Хауг','Grudd Haug',241],
  ['Ущелье Мёртвых Камней','Deadstone Cleft',243],['Свардборг','Svardborg',259],['Айронслаг','Ironslag',256],['Лин Армаал','Lyn Armaal',322],
  ['Мальстрём','Maelstrom',288],['Яртар · «Великая дама»','Yartar · The Grand Dame',262],['Пурпурные скалы','The Purple Rocks',179],['«Моркот»','The Morkoth',327],
  ['Аскор','Ascore',306],['Погибель пустыни','Doom of the Desert',437]
@@ -20,14 +20,15 @@ document.querySelectorAll('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbe
 const setIcon=(id,k,title)=>{const el=$(id);el.innerHTML=icon(k);el.setAttribute('aria-label',title);el.title=title};
 const sound=createSound(),music=createMusic(sound),coarse=matchMedia('(pointer:coarse)').matches;
 $('lowPass').checked=q.get('low')==='1';
-const safe=$('safe'),strip=$('strip'),catalog=$('catalog'),keyboard=$('keyboard');
+const strip=$('strip'),catalog=$('catalog'),keyboard=$('keyboard'),saga=$('saga'),dialogs=[catalog,keyboard,saga],tagBox=$('labels');
 let canvas=$('world'),selected=0,count=22,total,phase='home',region=-1,at=0,anim=0,elapsed=0;
 let isPaused=false,clean=false,busy=false,manualAudio=false,pending=null,returnSpot=null,zoom=1;
-let g,u,renderer,quality='auto',gpuBlocked=false,dirty=false;
+let g,u,renderer,quality='auto',gpuBlocked=false,plain=false,dirty=false;
 let cam=[0,0,0,0,0,0],vel=[0,0,0],pressed=new Set(),look=null,stick=[0,0],lift=0;
 let hintUntil=0,notifyTimer,lastTime=performance.now(),lastMeter=0,scale=1,perf=0,samples=0;
 let nav,atlas,tour,grid=null,anchor=null,lastMesh=null,focus=0,destination=null,auto=null,loose=false;
-let nextEvent=6,drift=null,weatherTime=0,speed=10,localClock=0,biome=0,lastRadar=0;
+let nextEvent=6,drift=null,weatherTime=0,speed=10,localClock=0,biome=0,lastRadar=0,climate,env={wind:1,flash:0,expose:1};
+let world,progress=12,stageBits=0xffffffff,ownClock=false,seenBeing=null,seenAt=-99,skyStamp='',nightIcon=null;
 const describe=m=>m>=1000?(m/1000).toLocaleString('ru',{maximumFractionDigits:m>100000?0:1})+' км':Math.round(m)+' м';
 const devices=[0,100,200,300,400,500];
 function adjust(n){
@@ -43,7 +44,8 @@ $('faster').onclick=()=>adjust(+$('speed').value+25);
 $('slower').onclick=()=>adjust(+$('speed').value-25);
 for(const el of $('presets').children)el.onclick=()=>adjust(+el.dataset.sp);
 adjust(q.has('speed')&&Number(q.get('speed'))>0?100*Math.log10(+q.get('speed')):100);
-const allowed=i=>i>=0&&i<loc.length&&North.enabled(i,safe.checked);
+if(['low','high','cpu'].includes(q.get('quality'))){quality=q.get('quality');$('quality').value=quality}
+const allowed=i=>i>=0&&i<loc.length&&North.enabled(i,progress);
 const current=()=>phase==='home'?nav.spot(selected):cam;
 const viewSrc=i=>window.northViews?window.northViews[i]:'views/'+fmt(i)+'.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -63,10 +65,12 @@ function silent(v){
  $('sound').setAttribute('aria-pressed',String(on));
 }
 function autoAudio(){if(!manualAudio&&!sound.enabled)silent(true)}
-$('music').onclick=()=>{if($('jukebox').hidden)autoAudio();music.toggle()};
+$('music').onclick=()=>{if($('jukebox').hidden)autoAudio();$('almanac').hidden=true;music.toggle()};
 $('sound').onclick=()=>{manualAudio=true;silent(!sound.enabled)};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Полноэкранный режим недоступен в этом браузере.')}};
 if(!document.fullscreenEnabled)$('full').hidden=true;
+// Set window.northSandbox before the scripts when the page is embedded where downloads and foreign frames are refused.
+if(window.northSandbox){$('capture').hidden=true;document.body.classList.add('hosted')}
 document.addEventListener('fullscreenchange',()=>setIcon('full',document.fullscreenElement?'exit':'full',document.fullscreenElement?'Выйти из полного экрана':'На весь экран'));
 function pageStep(){return Math.max(1,Math.round(strip.clientWidth/(strip.firstChild.offsetWidth+12))-1)}
 function scrollStrip(dir){
@@ -84,7 +88,8 @@ function select(i,center=true){
  $('fly').title='Начать полёт • '+loc[i][0];$('fly').setAttribute('aria-description',loc[i][0]);
 }
 function buildList(){
- count=safe.checked?8:22;
+ count=Math.max(1,Saga.tourCount(progress));
+ $('chronicleText').textContent='Хроника · '+(progress>=12?'вся книга':'глава '+progress);
  if(nav){
   tour=nav.tour(count);total=tour.total;
   $('duration').textContent=$('end').textContent=clock(Math.round(total));$('seek').max=total;
@@ -98,35 +103,99 @@ function buildList(){
  }
  select(allowed(selected)?selected:0,false);
 }
-safe.checked=q.get('safe')==='1';buildList();
-safe.onchange=()=>{
- destination=auto=anchor=lastMesh=grid=null;buildList();select(selected);
- notify(safe.checked?'Сюжетные места финала скрыты.':'Открыты все места, включая финал.');
-};
+// How far the group has played. Kept between visits. A link can set it with ?chapter=4, and the old ?safe=1 still works.
+try{const kept=+localStorage.getItem('north.chapter');if(kept>=1&&kept<=12)progress=kept}catch{}
+if(q.get('safe')==='1')progress=3;
+if(+q.get('chapter')>=1&&+q.get('chapter')<=12)progress=Math.floor(+q.get('chapter'));
+buildList();
+function setProgress(n){
+ progress=n;try{localStorage.setItem('north.chapter',n)}catch{}
+ destination=auto=anchor=lastMesh=grid=null;buildList();select(allowed(selected)?selected:0);renderSaga();
+ notify(n>=12?'Открыта вся книга, включая финал.':'Открыто до главы '+n+'. Остальное скрыто.');
+}
+const plural=n=>n%10===1&&n%100!==11?'событие':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'события':'событий';
+function visit(i){if(phase==='home')launch(false,i);else jump(i)}
+function renderSaga(){
+ const pick=$('progress'),box=$('sagaList');
+ if(!pick.options.length){
+  Saga.chapters.forEach(([ru],i)=>pick.add(new Option(i===11?'главы 12 · вся книга':'главы '+(i+1)+' · '+ru,i+1)));
+  pick.onchange=()=>setProgress(+pick.value);
+ }
+ pick.value=progress;box.replaceChildren();
+ Saga.chapters.forEach(([ru,en],i)=>{
+  if(!Saga.open(i+1,progress))return;
+  const head=document.createElement('h3');head.innerHTML='Глава '+(i+1)+' · '+ru+'<small>'+en+'</small>';box.append(head);
+  for(const e of Saga.events.filter(e=>e.ch===i+1&&Saga.seen(e,progress))){
+   const card=document.createElement('article');if(!e.after)card.id='tale'+e.at;
+   card.innerHTML='<h4>'+e.name+(e.after?'<small>чем кончилось</small>':'')+'</h4><p>'+e.text+'</p>'+
+    (e.cast?'<ul>'+e.cast.map(([ru,en,role])=>'<li><b>'+ru+'</b> <i lang="en">'+en+'</i>'+(role?' · '+role:'')+'</li>').join('')+'</ul>':'')+
+    '<div class="go"><button data-go="map">На карте</button><button data-go="fly">Перенестись</button><span class="ref">Книга: '+e.ref+'</span></div>';
+   card.querySelector('[data-go=map]').onclick=()=>{saga.close();show(catalog).then(()=>atlas.pick(e.at))};
+   card.querySelector('[data-go=fly]').onclick=()=>{saga.close();visit(e.at)};
+   box.append(card);
+  }
+ });
+ const ahead=Saga.events.filter(e=>!Saga.seen(e,progress)).length;
+ if(ahead){const p=document.createElement('p');p.className='hush';p.textContent='Впереди ещё '+ahead+' '+plural(ahead)+'. Они откроются, когда вы до них дойдёте.';box.append(p)}
+}
+// Sky panel: the hour, how fast time runs and the weather.
+function skyText(force){
+ const s=climate.label(),stamp=s.time+s.sky+s.date;
+ if(s.night!==nightIcon){nightIcon=s.night;setIcon('sky',s.night?'moon':'sun','Небо и время • N')}
+ if(!$('almanac').hidden&&(force||stamp!==skyStamp)){
+  skyStamp=stamp;$('skyNow').innerHTML=s.time+'<small>'+s.date+' · '+s.sky+'</small>';
+  if(document.activeElement!==$('hourSlider'))$('hourSlider').value=climate.hour;
+ }
+ return s;
+}
+function setHour(h,by){
+ if(by)climate.skip(by);else climate.hour=h;
+ ownClock=true;dirty=true;const s=skyText(true);if(by)hint(s.time+' · '+s.sky,1300);
+}
+function toggleSky(){
+ if(!climate)return;
+ const box=$('almanac');box.hidden=!box.hidden;
+ if(!box.hidden){if(!$('jukebox').hidden)music.close();skyText(true)}else if(phase!=='home')canvas.focus({preventScroll:true});
+}
+function initSky(){
+ for(const [v,t] of climate.rates)$('pace').add(new Option(t,v));
+ for(const k in climate.modes)$('weather').add(new Option(climate.modes[k],k));
+ if(![...$('pace').options].some(o=>+o.value===climate.rate))$('pace').add(new Option('×'+climate.rate,climate.rate));
+ $('pace').value=climate.rate;$('weather').value=climate.mode;
+ $('pace').onchange=()=>{climate.rate=+$('pace').value;canvas.focus({preventScroll:true})};
+ $('weather').onchange=()=>{climate.mode=$('weather').value;dirty=true;canvas.focus({preventScroll:true})};
+ $('hourSlider').oninput=e=>setHour(+e.target.value);
+ for(const b of document.querySelectorAll('.dayparts button'))b.onclick=()=>setHour(+b.dataset.h);
+}
+$('sky').onclick=$('closeSky').onclick=toggleSky;
+$('stage').onclick=()=>{stageBits=(stageBits^(1<<focus))>>>0;g.stage(stageBits);lastMesh=null;dirty=true;canvas.focus({preventScroll:true})};
+$('loreName').onclick=()=>show(saga).then(()=>document.getElementById('tale'+focus)?.scrollIntoView({block:'center'}));
 async function show(d){
  if(d.open){d.close();return}
- if(keyboard.open||catalog.open||busy)return;
+ if(dialogs.some(x=>x.open)||busy)return;
  clearMotion();
  if(d===catalog){
   await ready();if(d.open)return;
-  d.showModal();atlas.open(current(),phase==='home'?selected:focus,destination,safe.checked);
+  // Put the living world where the clock says it is, even if nothing has been flown yet.
+  world.tick(0,current(),climate.hours,weatherTime);
+  d.showModal();atlas.open(current(),phase==='home'?selected:focus,destination,progress);
  }else d.showModal();
 }
-for(const d of [catalog,keyboard]){
+for(const d of dialogs){
  d.querySelector('.close').onclick=()=>d.close();
  d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}});
  d.addEventListener('close',()=>{lastTime=performance.now();if(phase!=='home')canvas.focus({preventScroll:true})});
 }
-$('help').onclick=()=>show(keyboard);$('open').onclick=$('atlas').onclick=$('explore').onclick=$('radar').onclick=()=>show(catalog);
+$('help').onclick=()=>show(keyboard);$('chronicle').onclick=()=>show(saga);$('open').onclick=$('atlas').onclick=$('explore').onclick=$('radar').onclick=()=>show(catalog);
 function ready(){
  if(!pending)pending=(async()=>{
   const bytes=window.northBytes?Uint8Array.from(atob(window.northBytes),c=>c.charCodeAt(0)):await (await fetch('north.wasm')).arrayBuffer();
   const m=await WebAssembly.instantiate(bytes,{env:{sinf:Math.sin,cosf:Math.cos,atanf:Math.atan,powf:Math.pow,atan2f:Math.atan2}});
   g=m.instance.exports;g.__wasm_call_ctors();
   installSurvey(g);nav=createNavigation(g,loc);
-  u=new Float32Array(g.memory.buffer,g.worldInfo(),47);
-  atlas=createAtlas(g,loc,nav,chooseMap);
-  buildList();
+  u=new Float32Array(g.memory.buffer,g.worldInfo(),80);climate=createClimate(g,q);
+  world=createWorld(g);atlas=createAtlas(g,loc,nav,chooseMap,world);
+  buildList();renderSaga();initSky();
  })().catch(e=>{pending=null;throw e});
  return pending;
 }
@@ -139,7 +208,12 @@ function createRenderer(){
   try{
    gl=canvas.getContext('webgl2',{alpha:false,preserveDrawingBuffer:true,antialias:false,powerPreference:'high-performance'});
    if(gl){
-    const r=graphics(gl,g);
+    // Try the chosen level first, then the plain one. A shader a driver refuses must not end the flight.
+    let r;
+    for(const tier of [...new Set([plain||quality==='low'?'low':quality==='high'?'high':'mid','low'])]){
+     try{r=graphics(gl,g,tier);break}catch(err){console.warn('WebGL '+tier,err);plain=true}
+    }
+    if(!r)throw Error('WebGL');
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(e.target===canvas){gpuBlocked=true;resetRenderer();notify('Продолжаем без аппаратного ускорения.')}});
     return r;
    }
@@ -154,9 +228,8 @@ function resetRenderer(){
  scale=1;samples=perf=0;
 }
 $('quality').onchange=()=>{
- const v=$('quality').value,restart=(v==='cpu')!==(quality==='cpu');
- quality=v;scale=1;samples=perf=0;dirty=true;lastMesh=null;
- if(restart)resetRenderer();
+ quality=$('quality').value;scale=1;samples=perf=0;dirty=true;lastMesh=null;plain=false;
+ resetRenderer();
 };
 function size(){
  const aspect=innerWidth/innerHeight,gpu=renderer.gpu;
@@ -183,6 +256,9 @@ function mode(next){
  $('switch').innerHTML=icon(auto?'fly':'play')+(auto?'Взять управление':returnSpot?'Вернуться в тур':'Начать тур');
  $('switch').title='Переключить режим • T';
  setPaused(false);clearMotion();zoom=1;lastMeter=0;dirty=true;
+ // The tour always plays its scenes. In free flight each place keeps the choice made for it.
+ if(g){g.stage(auto?0xffffffff:stageBits);lastMesh=null}
+ if(auto)ownClock=false;
  if(phase!=='home')canvas.focus({preventScroll:true});
 }
 function remember(){
@@ -242,7 +318,7 @@ async function launch(asTour,idx=0,seconds=0,gesture=true){
   }
   draw(0);lastTime=performance.now();
   hint(asTour?(coarse?'Потяни за экран, чтобы взять управление':'WASD или перетаскивание мышью — взять управление'):
-   (coarse?'Слева — движение · Справа — высота и скорость':'WASD — движение   ·   M — карта   ·   − / + — скорость'),4500);
+   (coarse?'Слева — движение · Справа — высота и скорость':'WASD — движение   ·   M — карта   ·   N — небо   ·   K — хроника'),4500);
  }catch(e){
   console.error(e);home();notify('Не удалось открыть 3D. Обнови страницу в браузере с WebAssembly.',7500);
  }finally{busy=false;$('mask').hidden=true}
@@ -250,6 +326,7 @@ async function launch(asTour,idx=0,seconds=0,gesture=true){
 function home(){
  setClean(false);mode('home');resetTarget();returnSpot=null;
  if(focus>=0&&focus<count)select(focus);else if(selected>=count)select(0);if(!manualAudio&&$('jukebox').hidden)silent(false);
+ $('almanac').hidden=true;
 }
 function jump(i){
  if(phase==='home'||busy||!allowed(i))return;
@@ -304,7 +381,7 @@ function setClean(v){
  if(v){canvas.focus();notify(coarse?'Двойное касание вернёт интерфейс':'H — вернуть интерфейс',1600)}
 }
 function capture(){
- if(phase==='home')return;
+ if(phase==='home'||window.northSandbox)return;
  canvas.toBlob(blob=>{
   if(!blob)return;const a=document.createElement('a');a.download=photoName(region);a.href=URL.createObjectURL(blob);a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),6000);notify('Кадр сохранён без интерфейса');
@@ -339,7 +416,7 @@ function setTerrain(){
  const x=clamp(cam[0],xmin,xmax),z=clamp(cam[2],zmin,zmax);
  if((x!==cam[0]||z!==cam[2])&&performance.now()>hintUntil)hint('Край карты Севера · M — открыть атлас');
  cam[0]=x;cam[2]=z;
- const {index,d}=nav.nearest(cam,safe.checked);
+ const {index,d}=nav.nearest(cam,progress);
  focus=index;
  const local=d<4400?index:-1;
  const X=local<0?Math.round(x/4096)*4096:North.coords[local][0],Z=local<0?Math.round(z/4096)*4096:North.coords[local][1];
@@ -358,7 +435,7 @@ function setTerrain(){
     Math.abs(lastMesh[1]-view[1])>Math.max(26,agl*.17)){
    g.anchor(X,Z,anchor.y,local);
    g.landscape(...view.slice(0,3),local<0?20:nav.sceneTime(local),weatherTime);
-   renderer.load(u,g.sky());lastMesh=view.slice();
+   climate.apply();renderer.load(u,g.sky());lastMesh=view.slice();
  }
  biome=g.theme();
  grid={d,local,agl,index};
@@ -368,8 +445,8 @@ const encounters=[
  ['Паломники','Впереди путники в дорожных плащах.'],
  ['Стадо лосей','Вожак ведёт стадо поперёк ветра.'],
  ['Скальные кошки','Светлые спины мелькают среди камней.'],
- ['Ледяные великаны','Дозор возвращается с перевала.'],
- ['Холмовые великаны','Трое великанов идут по следу стада.'],
+ ['Ледяные великаны','Налётчики высматривают хутор или караван.'],
+ ['Холмовые великаны','Великаны ищут хутор, который можно обобрать.'],
  ['Обоз из Трибора','Фургон с полотняным верхом сопровождают двое путников.'],
  ['Змей в небе','В небе расправляются огромные крылья.'],
  ['Воздушный корабль','На палубе дирижабля зажгли огни.'],
@@ -386,6 +463,17 @@ const encounters=[
 function roll(){
  const sea=biome===18||biome===19||biome===13;
  const high=grid.agl>80;
+ if(phase!=='tour'&&!(biome===16&&cam[1]<0)&&![9,14,2,15].includes(biome)&&Math.random()<.5){
+  // Half the meetings are creatures of the living world, chosen by the country below.
+  const [mx,my]=North.sheet([cam[0],cam[2]]),cold=[3,8,10,13].includes(biome);
+  const moor=Math.hypot(mx-965,my-400)<70,wood=biome===0||biome===7,sand=[12,20,21].includes(biome);
+  const pool=sea?[9,25,33,10]:high?[11,34,28,29,30]:cold?[15,16,17,18,26,35,13]:sand?[27,31,29,2]:moor?[20,20,16]:wood?[16,19,23,35,32,13]:[16,21,12,32,13,2,1,26,22,35,14];
+  const kind=pool[Math.floor(Math.random()*pool.length)],fly=world.kinds[kind][6]>0,a=cam[3],turn=Math.random()<.5?1:-1;
+  const d=fly?260:kind===18||kind===31?70:48,side=-turn*(fly?90:24);
+  world.spawn(kind,cam[0]+Math.sin(a)*d+Math.cos(a)*side,cam[2]+Math.cos(a)*d-Math.sin(a)*side,a+turn*1.25,weatherTime,cold,fly?cam[1]+12:undefined);
+  nextEvent=weatherTime+18+(6+Math.random()*22)*(+$('chance').value);
+  return;
+ }
  let pool=biome===16&&cam[1]<0?[10,13]:[9,14].includes(biome)?[13,0]:
   high?[7,14,6,11,14]:sea?[8,8,9,16]:[2,15].includes(biome)?[7,14,6]:
   [3,8,10].includes(biome)?[2,3,1,0,6,14]:[20,21,12].includes(biome)?[0,4,6,12,15]:
@@ -412,7 +500,21 @@ function encounter(){
  if(!badge.hidden&&badge.dataset.event!==String(drift.salt)){
   badge.dataset.event=drift.salt;
   const [name,detail]=encounters[drift.kind];
+  badge.querySelector('span').textContent='Встреча в пути';
   badge.querySelector('strong').textContent=name;badge.querySelector('small').textContent=detail;
+ }
+ if(badge.hidden&&phase!=='tour'&&enabled){
+  // Nothing staged ahead: say what of the living world has come into view.
+  const e=world.near.find(e=>e.dist<world.kinds[e.kind][5]*.55);
+  if(e&&e!==seenBeing&&weatherTime-seenAt>9){seenBeing=e;seenAt=weatherTime}
+  if(seenBeing&&weatherTime-seenAt<6.5&&world.near.includes(seenBeing)){
+   badge.hidden=false;
+   if(badge.dataset.event!=='w'+seenBeing.id+seenAt){
+    badge.dataset.event='w'+seenBeing.id+seenAt;const d=world.describe(seenBeing);
+    badge.querySelector('span').textContent=d.family==='road'||d.family==='ship'?'В пути':'Живой мир';
+    badge.querySelector('strong').textContent=d.name;badge.querySelector('small').textContent=d.detail;
+   }
+  }
  }
  return seen?g.life(age,drift.salt,drift.kind,...relative(drift.p),drift.yaw,drift.size):0;
 }
@@ -443,7 +545,16 @@ function hud(now){
   h.innerHTML=Array.from({length:9},(_,i)=>'<div>'+card[(step+i+4)%8]+'</div>').join('');h.dataset.step=step;
  }
  h.style.transform='translateX('+(-58*(heading%45)/45)+'px)';
- const direct=phase==='tour',k=direct?region:focus;
+ const direct=phase==='tour',k=direct?region:focus,sky=skyText();
+ const tale=grid.d<900&&focus<22?Saga.at(focus,progress)[0]:null;
+ $('lore').hidden=!tale;
+ if(tale){
+  const on=stageBits>>>focus&1,key=focus+':'+on+phase;
+  if($('lore').dataset.key!==key){
+   $('lore').dataset.key=key;$('loreName').querySelector('span').textContent='Глава '+tale.ch+' · '+tale.name;
+   $('stage').hidden=!tale.scene||direct;$('stage').textContent=on?'Убрать сцену':'Показать сцену';
+  }
+ }
  if(direct){
   $('passed').textContent=clock(at);$('seek').value=at;
   $('measure').textContent=loose?'До цели · '+describe(nav.dist(cam,nav.spot(k+1))):loc[k][1];
@@ -453,10 +564,10 @@ function hud(now){
   const m=grid.agl;
   $('placeMode').textContent=auto?'Автопилот':grid.d<2000?'Свободный полёт':loc[k][0]+' · '+describe(grid.d);
   $('place').textContent=grid.d<2000?loc[k][0]:area[biome]||'Дикие земли';
-  $('measure').textContent=(cam[1]<0?'Глубина '+describe(-cam[1]):describe(m)+' над землёй')+'  ·  '+describe(Math.hypot(...vel))+'/с';
+  $('measure').textContent=(cam[1]<0?'Глубина '+describe(-cam[1]):describe(m)+' над землёй')+'  ·  '+describe(Math.hypot(...vel))+'/с  ·  '+sky.time+', '+sky.sky;
   routeHUD();
  }
- if(now-lastRadar>190||dirty){atlas.radar(cam,safe.checked,destination,Math.hypot(...vel));lastRadar=now}
+ if(now-lastRadar>190||dirty){atlas.radar(cam,progress,destination,Math.hypot(...vel));lastRadar=now}
  for(const [k,next] of [['prev',region<count?(region-1+count)%count:count-1],['next',region<count?(region+1)%count:0]])$(k).title=loc[next][0]+' • '+(k==='prev'?'[':']');
 }
 function draw(dt){
@@ -478,23 +589,53 @@ function draw(dt){
  }
  const view=setTerrain();
  if(phase==='tour'&&loose)anim=weatherTime%nav.sceneTime(grid.local>=0?grid.local:0);
- const n=g.motionAt(anim,weatherTime),extra=encounter();
- const f=size();renderer.frame(view,weatherTime,f,n+extra);
+ if(phase==='tour'&&!isPaused&&!ownClock)climate.hour=6.4+13.2*at/total;
+ env=climate.tick(isPaused?0:dt,cam,grid,[3,8,13].includes(biome)||u[44]+anchor.y>1500,weatherTime);
+ world.limit=coarse?4:6;world.tick(isPaused?0:dt,cam,climate.hours,weatherTime);
+ let n=g.motionAt(anim,weatherTime)+encounter()+world.draw(relative,weatherTime);
+ if(env.bolt){const [x,,z]=relative(env.bolt.p);n+=g.strike(weatherTime-env.bolt.at,env.bolt.salt,x,z,env.bolt.size)}
+ env.expose=1+.5*u[59];
+ const f=size();renderer.frame(view,weatherTime,f,n,env);nameTags(view,f);
  const v=Math.min(100,Math.hypot(...vel));
- sound.tick(biome,v,Math.min(300,grid.agl),u[34],!isPaused);
+ sound.tick(biome,v,Math.min(300,grid.agl),u[34],!isPaused,{rain:env.rain,night:u[59]});
  music.place(biome,grid.d<1100?focus:-1,phase==='tour'&&loose);
  hud(performance.now());dirty=false;
 }
 
+// Named figures: the engine leaves a tag above each head, and the page pins a label to it.
+function nameTags(view,f){
+ const n=clean?0:u[70],w=innerWidth,h=innerHeight,pool=tagBox.children,taken=[];let used=0;
+ if(n){
+  const t=new Float32Array(g.memory.buffer,g.tagData(),n*4),a=view[3],b=view[4];
+  const fw=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)],rt=[Math.cos(a),0,-Math.sin(a)];
+  const up=[fw[1]*rt[2],fw[2]*rt[0]-fw[0]*rt[2],-fw[1]*rt[0]];
+  for(let i=0;i<n;i++){
+   const d=[t[i*4]-view[0],t[i*4+1]-view[1],t[i*4+2]-view[2]],z=d[0]*fw[0]+d[1]*fw[1]+d[2]*fw[2],name=Saga.names[t[i*4+3]];
+   if(z<2||z>260||!name)continue;
+   const x=(.5+(d[0]*rt[0]+d[2]*rt[2])*f/z)*w,half=name.length*3.9+6;
+   let y=(.5-(d[0]*up[0]+d[1]*up[1]+d[2]*up[2])*f*canvas.width/canvas.height/z)*h;
+   if(x<-60||x>w+60||y<34||y>h)continue;
+   // Neighbours standing close would print over each other. Lift the later label clear.
+   for(let turn=0;turn<5&&taken.some(b=>Math.abs(b[0]-x)<b[2]+half&&Math.abs(b[1]-y)<17);turn++)y-=18;
+   taken.push([x,y,half]);
+   let el=pool[used++];if(!el){el=document.createElement('span');tagBox.append(el)}
+   if(el.textContent!==name)el.textContent=name;
+   el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-100%)';
+   el.style.opacity=Math.min(1,(260-z)/60).toFixed(2);el.hidden=false;
+  }
+ }
+ for(let i=used;i<pool.length;i++)pool[i].hidden=true;
+}
 function frame(t){
  requestAnimationFrame(frame);
  const raw=(t-lastTime)/1000;lastTime=t;
- if(document.hidden||keyboard.open||catalog.open||busy)return;
+ if(document.hidden||dialogs.some(d=>d.open)||busy)return;
  if(phase==='home'){if(sound.enabled)sound.tick(2,0,0,0,false);return}
  if(isPaused&&!dirty){hud(t);return}
  try{draw(Math.min(.175,Math.max(0,raw)))}catch(e){
   console.error(e);
-  if(renderer?.gpu){gpuBlocked=true;resetRenderer();notify('Продолжаем без WebGL.')}
+  if(renderer?.gpu&&renderer.tier!=='low'&&!plain){plain=true;resetRenderer();notify('Графика упрощена: устройство не потянуло эффекты.')}
+  else if(renderer?.gpu){gpuBlocked=true;resetRenderer();notify('Продолжаем без WebGL.')}
   else{home();notify('Ошибка рендера. Попробуй запустить полёт заново.',5000)}
  }
  if(quality==='auto'&&raw>0&&raw<.26){
@@ -548,7 +689,9 @@ addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||busy)return;
  if(e.ctrlKey&&!bindings.has(k))return;
  if(e.target.tagName==='SELECT'||e.target.type==='search')return;
- if(catalog.open||keyboard.open){if(k==='KeyM'||k==='KeyC'||k==='Slash'){(catalog.open?catalog:keyboard).close()}return}
+ const shown=dialogs.find(d=>d.open);
+ if(shown){if(k==='KeyM'||k==='KeyC'||k==='Slash'||k==='KeyK')shown.close();return}
+ if(k==='KeyK'){if(!e.repeat)show(saga);return}
  if(k==='KeyJ'){if(!e.repeat)$('music').click();return}
  if(k==='Escape'&&!$('jukebox').hidden){music.close();return}
  if(k==='Slash'){if(!e.repeat)show(keyboard);return}
@@ -566,12 +709,14 @@ addEventListener('keydown',e=>{
  if(k==='Equal'||k==='NumpadAdd'||k==='Minus'||k==='NumpadSubtract'){
   e.preventDefault();adjust(+$('speed').value+(k==='Equal'||k==='NumpadAdd'?20:-20));return;
  }
+ if(k==='Comma'||k==='Period'){e.preventDefault();setHour(0,k==='Comma'?-1:1);return}
  if(e.repeat)return;
  if(/^Digit[1-6]$/.test(k)){adjust(devices[+k.slice(-1)-1]);return}
  switch(k){
   case 'KeyT':changeMode();break;
   case 'KeyG':if(phase==='tour')takeover();if(destination)pilot();else show(catalog);break;
   case 'KeyH':setClean(!clean);break;
+  case 'KeyN':toggleSky();break;
   case 'KeyF':$('full').click();break;
   case 'KeyR':jump(region);break;
   case 'KeyP':capture();break;
@@ -583,6 +728,10 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>pressed.delete(e.code));
 ready().then(()=>{if(q.get('mode')==='map'&&!q.has('start'))show(catalog)}).catch(e=>console.error(e));
+// Hooks for the headless checks: ?dev exposes the state a test needs and nothing else.
+if(q.has('dev'))window.SKF={info:()=>({gpu:!!renderer?.gpu,tier:renderer?.tier,hdr:!!renderer?.hdr,phase,biome,mesh:g?g.count():0,hour:climate?+climate.hour.toFixed(2):0}),
+ get climate(){return climate},get world(){return world},get cam(){return cam},set cam(v){cam=v;stopPilot();dirty=true},jump:i=>jump(i),get g(){return g},get u(){return u},
+ stage:b=>{stageBits=b>>>0;g.stage(stageBits);lastMesh=null;dirty=true},setProgress,show:n=>show($(n))};
 requestAnimationFrame(frame);
 const toNumber=(name,def=0)=>{const n=Number(q.get(name));return Number.isFinite(n)?n:def};
 if(q.get('mode')==='tour'||q.get('route')==='13')launch(true,0,toNumber('t'),false);

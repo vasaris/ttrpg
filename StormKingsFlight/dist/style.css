@@ -217,3 +217,50 @@ body.tour #speedDock,body.tour #course{display:none}
 @media(max-width:740px),(max-height:600px){.routeActions{margin-top:6px}.lowOption{font-size:.76rem}}
 @media(max-height:540px) and (max-width:519px){.routeActions{grid-column:1/3}}
 @media(pointer:coarse) and (max-height:510px){body[data-screen=fly]:not(.tour) .touch{bottom:82px}#sighting{top:132px}}
+/* Living North: sky panel, chronicle, name labels */
+#almanac{position:absolute;z-index:5;top:79px;right:var(--side);width:min(360px,95vw);max-height:calc(100dvh - 100px);overflow:auto;padding:15px 17px 16px;background:#091b28d9;border:1px solid #eee1ba57;backdrop-filter:blur(13px);box-shadow:0 4px 20px #03101a33;border-radius:8px}
+#almanac h2{font-size:1.52rem;color:var(--pale)}
+#almanac .icon{width:34px;height:34px}
+#almanac:not([hidden])~dialog{isolation:isolate}
+#skyNow{font:1.55rem Georgia,serif;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+#skyNow small{display:block;font:.8rem system-ui;color:#d9e5e9;margin-top:3px}
+#hourSlider{width:100%;margin:12px 0 8px;accent-color:var(--gold)}
+.dayparts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.dayparts button{font-size:.78rem;padding:7px 2px;border:1px solid #d9caa94d;border-radius:6px;background:#0b1924aa}
+.dayparts button:hover{border-color:var(--gold)}
+#almanac .quality select,#saga .quality select{max-width:62%}
+#skyTip{font-size:.76rem;color:#b9c8cc;margin:10px 0 0}
+#labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#labels span{position:absolute;left:0;top:0;white-space:nowrap;font:.8rem Georgia,serif;color:#fff2c4;text-shadow:0 1px 3px #05101a,0 0 9px #05101a;padding-bottom:10px;background:linear-gradient(#f7d391,#f7d39100) bottom/1px 8px no-repeat;will-change:transform}
+body.clean #labels,body.clean #lore{display:none}
+#lore{display:flex;gap:8px;margin-top:8px;pointer-events:auto;flex-wrap:wrap}
+#lore button{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;padding:5px 10px;border:1px solid #eee1ba57;border-radius:6px;background:#091b28b8;backdrop-filter:blur(8px);text-shadow:none}
+#lore button:hover{border-color:var(--gold)}
+#lore svg{width:15px;height:15px;color:var(--gold)}
+.homeLinks{display:flex;flex-wrap:wrap;gap:0 24px}
+#chronicle{margin-top:18px;color:#ffe0a5;letter-spacing:.01em;font-weight:500}
+#chronicle small{font-size:.72rem;border:1px solid #dfc38177;padding:.06rem .36rem;border-radius:4px}
+#chronicle:hover{color:white}
+#saga{max-width:min(95vw,760px)}
+#sagaList h3{font:1.02rem Georgia,serif;color:var(--gold);margin:22px 0 4px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#sagaList h3 small{font:.72rem system-ui;color:#b2c3c8;letter-spacing:.04em}
+#sagaList article{border-top:1px solid #d3ddff22;padding:11px 0 12px}
+#sagaList h4{font:1.18rem Georgia,serif;margin:0 0 4px;color:var(--pale)}
+#sagaList p{margin:0 0 7px;font-size:.9rem;line-height:1.5;color:#e1e9e9}
+#sagaList ul{margin:0 0 9px;padding:0;list-style:none;font-size:.82rem;color:#cbd6d8}
+#sagaList li{padding:1px 0}
+#sagaList li b{font-weight:600;color:#eef3f2}
+#sagaList li i{font-style:normal;color:#9fb0b6;font-size:.76rem;letter-spacing:.01em}
+#sagaList h4 small{font:.68rem system-ui;color:#0b1924;background:var(--gold);border-radius:3px;padding:1px 6px;margin-left:8px;vertical-align:middle;letter-spacing:.03em}
+#sagaList .ref{font-size:.74rem;color:#9fb0b6;margin-left:auto;align-self:center;white-space:nowrap}
+#sagaList .go{display:flex;gap:8px;flex-wrap:wrap}
+#sagaList .go button{font-size:.8rem;padding:6px 11px;border:1px solid #d9caa96e;border-radius:6px}
+#sagaList .go button:hover{border-color:var(--gold)}
+#sagaList .hush{color:#9fb0b6;font-size:.86rem;padding:14px 0 2px}
+#pinNote{margin:3px 0 0;font-size:.8rem;color:#d9c79a;min-height:1.15em}
+#lifeToggle[aria-pressed=false]{opacity:.45}
+@media(max-width:740px){#almanac{top:63px;right:2.5vw;max-height:calc(100dvh - 80px)}#labels span{font-size:.72rem}#lore button{font-size:.72rem;padding:4px 8px}}
+@media(max-width:630px){#chronicle{margin-top:11px;font-size:.86rem}.homeLinks{justify-content:center}}
+body[data-screen=home] #sky{display:none}
+@media(max-height:500px){#lore{position:fixed;left:calc(var(--side) + 92px);top:66px;margin:0}}
+body.hosted .shot{display:none}

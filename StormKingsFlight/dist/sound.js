@@ -35,14 +35,14 @@ function createSound(){
   return enabled;
  }
  function suspend(hidden){if(ctx&&enabled){if(hidden)ctx.suspend();else ctx.resume()}}
- function tick(i,speed,h,flash,playing){
+ function tick(i,speed,h,flash,playing,sky={}){
   if(!enabled||!ctx)return;
   const t=ctx.currentTime,wet=[1,6,11,13,16,17,18,19].includes(i),storm=i===18||i===19;
   const cold=i===3||i===8||i===13,air=i===2||i===15,sea=i===16;
   const strength=.057+Math.min(.077,speed*.0021)+Math.min(.07,Math.max(0,h)*.0017)+(air||cold?.055:0);
   filter.frequency.setTargetAtTime((sea?150:cold?700:390)+Math.sin(t*.69)*83+speed*6,t,.44);
   wind.gain.setTargetAtTime(strength*(.85+.2*Math.sin(t*.85)),t,.23);
-  rain.gain.setTargetAtTime(storm?.081:.001,t,.48);
+  rain.gain.setTargetAtTime(Math.max(storm?.081:.001,(sky.rain||0)*.1),t,.48);
   ocean.gain.setTargetAtTime(wet?.22+.08*Math.sin(t):.045,t,.41);
   voice=score;
   if(t>next){
@@ -74,7 +74,12 @@ function createSound(){
   }
   lastFlash=flash;
   if(t>fxDue&&playing){
-   if([0,4,7,6,11].includes(i)){
+   if([0,4,7,6,11].includes(i)&&sky.night>.6){
+    // After dark the birds give way to an owl and to crickets.
+    const p=Math.random()*1.4-.7;
+    if(Math.random()<.4){note(392,.03,.5,.08,0,p,370);note(330,.034,.8,.09,.62,p,300)}
+    else for(let n=0;n<7;n++)note(4300+Math.random()*90,.0045,.07,.01,n*.085,p);
+   }else if([0,4,7,6,11].includes(i)){
     const f=1360+Math.random()*770,p=Math.random()*1.4-.7;
     for(let n=0;n<3;n++)note(f+n*83,.021,.2,.045,n*.21,p,f*1.46);
    }else if([1,3,9,14,17].includes(i)){

@@ -158,7 +158,7 @@ void flyMid(){
  }
  if(id==8){
  float z=97*t;cam={2.35f*sinf(9*t),12-7.4f*sm(.08,.38,t)+3.8f*sm(.55,1,t)+.56f*sinf(9*t),z};look={-2*sinf(7*t),5+2*cosf(7*t),z+20};bank=.15f*sinf(11*t);
- V q=ground(-3.58,40+T*1.55);actor(q,0,4.29,slate,T*2.21,1);
+ V q=ground(-3.58,40+T*1.55);actor(q,0,4.29,slate,T*2.21,1);tag(q+Y*8.7f,11);
  for(int i=0;i<4;i++){V g=ground(-2.94f,29+T*1.4+i*1.86);actor(g,0,1,i%2?red:wood,T*6+i);}
  }
  if(id==9){

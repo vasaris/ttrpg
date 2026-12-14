@@ -95,3 +95,14 @@ EXPORT(life) int life(float age,unsigned salt,int group,float x,float y,float z,
  idx=34;val(flash);val(sprites.len);val(lights.len);
  return nv-base;
 }
+// Weather lightning: one bolt of any size, with the same flash as the staged storms.
+EXPORT(strike) int strike(float age,unsigned salt,float x,float z,float size){
+ const int base=nv;seed=salt+1;
+ V p(x,surface(x,z),z);
+ if(age>=0&&age<1){
+  flash+=.61f*sm(.52f,0,age)+.24f*sm(.19f,0,abs(age-.23f));
+  if(age<.38f)bolt(p+Y*(97*size)+X*(12*size),p,V(324,425,620)*sm(.52f,.13f,age),6,.171f*size);
+ }
+ idx=34;val(flash);val(sprites.len);val(lights.len);
+ return nv-base;
+}
