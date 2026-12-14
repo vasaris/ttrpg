@@ -665,6 +665,8 @@ function graphics(gl,g,tier='mid'){
  }
  return {gpu:true,tier,hdr:float,load(info,id){
    u=info;sceneId=id;base=g.count();
+   // Only this level reads what solids are made of, so only it asks the engine to work that out.
+   if(ultra)g.dress(0,base);
    gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Uint8Array(g.memory.buffer,g.vertices(),base*20));
    stale=true;
   },frame(cam,time,scale,animated,env={wind:1,flash:0,expose:1}){
@@ -674,6 +676,7 @@ function graphics(gl,g,tier='mid'){
    Sun=[u[0],u[1],u[2]];Lx=norm(cross([0,1,0],Sun));Ly=cross(Sun,Lx);
    const flash=Math.max(u[34],env.flash||0);
    gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
+   if(animated&&ultra)g.dress(base,animated);
    if(animated)gl.bufferSubData(gl.ARRAY_BUFFER,base*20,new Uint8Array(g.memory.buffer,g.vertices()+base*20,animated*20));
    if(stale||best||dot(Sun,drawn)<.99996)castShadows(env,best?base+animated:base);
    // The shader takes eight lamps. Hand it the nearest ones; street lamps only burn after dusk.
