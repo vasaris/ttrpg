@@ -173,6 +173,8 @@ async function show(d){
  clearMotion();
  if(d===catalog){
   await ready();if(d.open)return;
+  // Put the living world where the clock says it is, even if nothing has been flown yet.
+  world.tick(0,current(),climate.hours,weatherTime);
   d.showModal();atlas.open(current(),phase==='home'?selected:focus,destination,progress);
  }else d.showModal();
 }
@@ -205,7 +207,7 @@ function createRenderer(){
    if(gl){
     // Try the chosen level first, then the plain one. A shader a driver refuses must not end the flight.
     let r;
-    for(const tier of [...new Set([quality==='high'?'high':quality==='low'||plain?'low':'mid','low'])]){
+    for(const tier of [...new Set([plain||quality==='low'?'low':quality==='high'?'high':'mid','low'])]){
      try{r=graphics(gl,g,tier);break}catch(err){console.warn('WebGL '+tier,err);plain=true}
     }
     if(!r)throw Error('WebGL');
@@ -586,7 +588,7 @@ function draw(dt){
  if(phase==='tour'&&loose)anim=weatherTime%nav.sceneTime(grid.local>=0?grid.local:0);
  if(phase==='tour'&&!isPaused&&!ownClock)climate.hour=6.4+13.2*at/total;
  env=climate.tick(isPaused?0:dt,cam,grid,[3,8,13].includes(biome)||u[44]+anchor.y>1500,weatherTime);
- world.tick(isPaused?0:dt,cam,climate.hours,weatherTime);
+ world.limit=coarse?4:6;world.tick(isPaused?0:dt,cam,climate.hours,weatherTime);
  let n=g.motionAt(anim,weatherTime)+encounter()+world.draw(relative,weatherTime);
  if(env.bolt){const [x,,z]=relative(env.bolt.p);n+=g.strike(weatherTime-env.bolt.at,env.bolt.salt,x,z,env.bolt.size)}
  env.expose=1+.5*u[59];
@@ -629,7 +631,8 @@ function frame(t){
  if(isPaused&&!dirty){hud(t);return}
  try{draw(Math.min(.175,Math.max(0,raw)))}catch(e){
   console.error(e);
-  if(renderer?.gpu){gpuBlocked=true;resetRenderer();notify('Продолжаем без WebGL.')}
+  if(renderer?.gpu&&renderer.tier!=='low'&&!plain){plain=true;resetRenderer();notify('Графика упрощена: устройство не потянуло эффекты.')}
+  else if(renderer?.gpu){gpuBlocked=true;resetRenderer();notify('Продолжаем без WebGL.')}
   else{home();notify('Ошибка рендера. Попробуй запустить полёт заново.',5000)}
  }
  if(quality==='auto'&&raw>0&&raw<.26){

@@ -419,6 +419,8 @@ function graphics(gl,g,tier='mid'){
  const depthBuffer=target('shadow'),refBuffer=target('plain'),frame=target('scene',float);
  const bedBuffer=rich?target('depth'):null,rayBuffer=rich?target('plain',false,false):null,flat=best?target('plain',false,false):null;
  const pyramid=rich?Array.from({length:best?5:4},()=>target('plain',false,false)):[];
+ // Allocate the targets once now. A device that cannot render to them fails here, where the caller can step down a level.
+ frame.bind(16,16);if(rich)bedBuffer.bind(16,16);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  const mesh=gl.createBuffer(),sprites=gl.createBuffer(),basis=gl.createVertexArray(),spriteVao=gl.createVertexArray();
  gl.bindVertexArray(basis);gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,24000000,gl.DYNAMIC_DRAW);
  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i?4:3,i?gl.UNSIGNED_BYTE:gl.FLOAT,!!i,20,[0,12,16][i])}

@@ -116,7 +116,7 @@ function createWorld(g){
    if(dist<kind[5])drawn.push(e);
   }
   drawn.sort((a,b)=>a.dist-b.dist);
-  if(drawn.length>6)drawn.length=6;
+  if(drawn.length>api.limit)drawn.length=api.limit;
   return drawn;
  }
  // rel maps world metres into the frame the engine is anchored in.
@@ -140,6 +140,7 @@ function createWorld(g){
   const high=kinds[e.kind][6],back=e.kind===8?260:high?70:26,up=e.kind===8?60:high?14:9;
   return [e.x-Math.sin(e.yaw)*back,e.y+up,e.z-Math.cos(e.yaw)*back,e.yaw,-.16,0];
  }
- return {tick,draw,spawn,describe,vantage,kinds,roster,get all(){return all},get near(){return drawn}};
+ const api={tick,draw,spawn,describe,vantage,kinds,roster,limit:6,get all(){return all},get near(){return drawn}};
+ return api;
 }
 if(typeof module!=='undefined')module.exports=createWorld;
