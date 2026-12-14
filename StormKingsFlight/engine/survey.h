@@ -302,7 +302,7 @@ void lodHouse(V p,float s,float a,V roof){
  for(int k:{-1,1}){
   V q=p+Y*5*s+w*4*k;
   tri(q+u*3,q-u*3,q+Y*3*s,stone);
-  quad(p+Y*5*s+u*(k*3.4)+w*4.4,p+Y*5*s+u*(k*3.4)-w*4.4,p+Y*s*8-w*4.4,p+Y*s*8+w*4.4,roof);
+  {Surf tiles(roofing(roof));quad(p+Y*5*s+u*(k*3.4)+w*4.4,p+Y*5*s+u*(k*3.4)-w*4.4,p+Y*s*8-w*4.4,p+Y*s*8+w*4.4,roof);}
   {Mat pane(5);box(q-Y*2*s+w*.053*k,V(1,1.52,.09)*s,fire,a);}
  }
 }

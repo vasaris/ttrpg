@@ -17,7 +17,7 @@ void house(V p,float s,float a=0,int floors=2,bool frost=false,bool detail=true)
  block(q(0,.21,0),V(6.21,.58,8.06),stone*.77f);
  for(int k:{-1,1}){
  tri(q(-3,h,k*3.963),q(3,h,k*3.963),q(0,h+3.2,k*3.963),wall);
- quad(q(0,h+3.29,-4.51),q(k*3.6,h-.35,-4.51),q(k*3.6,h-.35,4.51),q(0,h+3.29,4.51),roof);
+ {Surf tiles(roofing(roof));quad(q(0,h+3.29,-4.51),q(k*3.6,h-.35,-4.51),q(k*3.6,h-.35,4.51),q(0,h+3.29,4.51),roof);}
  block(q(k*3.53,h-.36,0),V(.24,.26,9.12),wood);
  for(int l:{-1,1}){
  line(q(0,h+3.34,l*4.52),q(k*3.7,h-.41,l*4.52),.145*s,dark);
@@ -42,7 +42,7 @@ void house(V p,float s,float a=0,int floors=2,bool frost=false,bool detail=true)
  if(detail&&R()>.4)smokes.push_back(q(1.61,h+3.99,1.69));
  if(detail){
  for(int k:{-1,1})for(int j=1;j<9;j++)block(q(k*j*.395,h+3.29-j*.398,0),V(.093,.083,9.02),roof*.64f);
- block(q(0,2.43,-4.34),V(2.07,.21,.84),roof);
+ {Surf tiles(roofing(roof));block(q(0,2.43,-4.34),V(2.07,.21,.84),roof);}
  {Mat glass(7);block(q(1.08,2.12,-4.33),V(.27,.53,.24),fire);}flare(q(1.1,2.18,-4.59),fire,1.71*s,.34,2);}
 }
 void tower(V p,float h,float r,V wall,V roof,bool spire=true){
@@ -56,11 +56,11 @@ void tower(V p,float h,float r,V wall,V roof,bool spire=true){
  box(q,V(.26,.62,.093)*r,dark,a);Mat pane(5);box(q+rad(a,r*.045f),V(.137,.51,.061)*r,fire,a);}
  }
  if(spire){
- V q=p+Y*(h+.15*r);cyl(q,r*.71f,r*1.41f,r*.89f,roof,16);cyl(q+Y*(r*.69),r*2.62,r*.91f,0,roof,16);cyl(q+Y*.69*r,r*.068,r*.98,r*.98,gold,16);
+ V q=p+Y*(h+.15*r);{Surf tiles(roofing(roof));cyl(q,r*.71f,r*1.41f,r*.89f,roof,16);cyl(q+Y*(r*.69),r*2.62,r*.91f,0,roof,16);}cyl(q+Y*.69*r,r*.068,r*.98,r*.98,gold,16);
  cyl(q+Y*r*3.05,r*.81,r*.08,0,gold);orb(q+Y*r*3.26,V(r*.108),fire,6,3);}
 }
 void mill(V p,float s=1){
- cyl(p,s*9,s*2.5,s*1.92,white*.87f,12);cyl(p+Y*s*9,s*3,s*2.55,0,red*.76,12);
+ {Surf daub(1);cyl(p,s*9,s*2.5,s*1.92,white*.87f,12);}{Surf shingles(5);cyl(p+Y*s*9,s*3,s*2.55,0,red*.76,12);}
  for(int j=0;j<3;j++)cyl(p+Y*s*(j*3+2.4),s*.27,s*(2.49-j*.18),s*(2.49-j*.18),wood,12);
  mills.push_back({p.x,p.y+7.2f*s,p.z-2.67f*s});}
 void blades(V p,float s){
@@ -165,8 +165,8 @@ void zeph(){
  float a=-1.53f-j*.123f;
  V q=p+rad(a,13,j*-.75)-Z*5;orb(q,{3.38,1.3,3.21},snow,8,4);}
  V q=p+Y*31.4;V roof=rgb(0x414888);
- cyl(q,1.5,12.5,9.8,roof,24);cyl(q+Y*1.44,1.2,10,8,gold,24);
- rod(q+Y*2.6,q+V(-1,13,0),8.8,3.55,roof,20);rod(q+V(-1,13,0),q+V(3,20,0),3.58,1.84,roof,16);rod(q+V(3,20,0),q+V(10,18,0),1.85,0,roof,12);
+ {Surf slates(5);cyl(q,1.5,12.5,9.8,roof,24);}cyl(q+Y*1.44,1.2,10,8,gold,24);
+ {Surf slates(5);rod(q+Y*2.6,q+V(-1,13,0),8.8,3.55,roof,20);rod(q+V(-1,13,0),q+V(3,20,0),3.58,1.84,roof,16);rod(q+V(3,20,0),q+V(10,18,0),1.85,0,roof,12);}
  for(int j=0;j<12;j++){float a=tau*j/12;V m=p+rad(a,7.2,21);cyl(m,6,.51,.41,white);orb(m+Y*5,.63,ice);}
 }
 void moveEarly(){

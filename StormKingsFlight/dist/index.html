@@ -168,8 +168,8 @@
  </div>
  <p class="lead">На карте выбери место или нажми на любую точку. «Перенестись» отправляет туда сразу, «Лететь» ведёт через весь мир с выбранной скоростью. Включи «Низкий полёт» на карте, чтобы автопилот шёл вдоль рельефа на высоте около 54 м. На подходе к цели он замедляется. WASD возвращает ручное управление. Кнопки − и + меняют скорость, Shift временно ускоряет в четыре раза. На телефоне двигайся левым стиком, поворачивай камеру пальцем и меняй высоту кнопками справа. Дважды коснись экрана, чтобы вернуть скрытый интерфейс.</p>
  <label class="quality">Встречи в пути<select id="chance"><option value="1">Обычные</option><option value="0.47">Чаще</option><option value="2.3">Реже</option><option value="0">Выключить</option></select></label>
- <label class="quality">Графика <select id="quality"><option value="auto">Автоматически</option><option value="low">Экономная</option><option value="high">Детальная</option><option value="cpu">Без WebGL</option></select></label>
- <p class="credits">«Детальная» перерисовывает тени каждый кадр и сглаживает края. «Экономная» обходится без свечения и лучей.</p>
+ <label class="quality">Графика <select id="quality"><option value="auto">Автоматически</option><option value="low">Экономная</option><option value="high">Детальная</option><option value="ultra">Ультра</option><option value="cpu">Без WebGL</option></select></label>
+ <p class="credits">«Детальная» перерисовывает тени каждый кадр и сглаживает края. «Ультра» добавляет к ней фактуру: кладку, черепицу, доски, траву и листву с рельефом, мягкие края теней и тень в углах. Она тяжелее и рассчитана на мощные ноутбуки. «Экономная» обходится без свечения и лучей.</p>
  <div class="quality" id="benchRow">Замер скорости<button id="benchStart" class="plain" data-i="play">Запустить · 45 секунд</button></div>
  <p class="credits">Пролёт по пяти тяжёлым сценам с подсчётом кадров. Результат можно скопировать и переслать. Сам он никуда не отправляется.</p>
  <p class="credits">Фанатский проект по мотивам приключения Storm King’s Thunder. Вдохновлён <a href="https://github.com/LazyLuigi/BaroviAstra" target="_blank" rel="noopener">BaroviAstra</a> от LazyLuigi. Горизонтальный масштаб задан по линейке карты 3.1. Рельеф и застройка условные. Для западных островов использована врезка 3.13.</p>
@@ -180,7 +180,7 @@
  <p id="benchGrade"></p>
  <p class="lead" id="benchNote"></p>
  <div class="benchScroll"><table id="benchTable"><thead><tr><th>Сцена</th><th>Кадров в секунду</th><th>Худший 1%</th><th>Кадр целиком, мс</th><th>Процессор, мс</th><th>Видеочип, мс</th><th>Загрузка, мс</th></tr></thead><tbody id="benchRows"></tbody></table></div>
- <div class="benchActions"><button class="action primary" id="benchCopy">Скопировать результат</button><label>Уровень графики<select id="benchLevel"><option value="auto">Автоматически</option><option value="high">Детальная</option><option value="low">Экономная</option><option value="cpu">Без WebGL</option></select></label><button class="action" id="benchAgain">Повторить</button></div>
+ <div class="benchActions"><button class="action primary" id="benchCopy">Скопировать результат</button><label>Уровень графики<select id="benchLevel"><option value="auto">Автоматически</option><option value="high">Детальная</option><option value="ultra">Ультра</option><option value="low">Экономная</option><option value="cpu">Без WebGL</option></select></label><button class="action" id="benchAgain">Повторить</button></div>
  <details id="benchMore"><summary>Что именно копируется</summary><textarea id="benchText" readonly rows="8" spellcheck="false" aria-label="Результат для отправки"></textarea></details>
  <p class="credits">Результат остаётся на этой странице, пока вы сами его не скопируете. Для честного счёта закройте тяжёлые вкладки и подключите ноутбук к сети: на батарее скорость часто ниже.</p>
 </dialog>
