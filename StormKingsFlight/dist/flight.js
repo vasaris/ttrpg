@@ -20,7 +20,7 @@ document.querySelectorAll('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbe
 const setIcon=(id,k,title)=>{const el=$(id);el.innerHTML=icon(k);el.setAttribute('aria-label',title);el.title=title};
 const sound=createSound(),music=createMusic(sound),coarse=matchMedia('(pointer:coarse)').matches;
 $('lowPass').checked=q.get('low')==='1';
-const strip=$('strip'),catalog=$('catalog'),keyboard=$('keyboard'),saga=$('saga'),dialogs=[catalog,keyboard,saga],tagBox=$('labels');
+const strip=$('strip'),catalog=$('catalog'),keyboard=$('keyboard'),saga=$('saga'),verdict=$('benchResult'),dialogs=[catalog,keyboard,saga,verdict],tagBox=$('labels');
 let canvas=$('world'),selected=0,count=22,total,phase='home',region=-1,at=0,anim=0,elapsed=0;
 let isPaused=false,clean=false,busy=false,manualAudio=false,pending=null,returnSpot=null,zoom=1;
 let g,u,renderer,quality='auto',gpuBlocked=false,plain=false,dirty=false;
@@ -28,7 +28,7 @@ let cam=[0,0,0,0,0,0],vel=[0,0,0],pressed=new Set(),look=null,stick=[0,0],lift=0
 let hintUntil=0,notifyTimer,lastTime=performance.now(),lastMeter=0,scale=1,perf=0,samples=0;
 let nav,atlas,tour,grid=null,anchor=null,lastMesh=null,focus=0,destination=null,auto=null,loose=false;
 let nextEvent=6,drift=null,weatherTime=0,speed=10,localClock=0,biome=0,lastRadar=0,climate,env={wind:1,flash:0,expose:1};
-let world,progress=12,stageBits=0xffffffff,ownClock=false,seenBeing=null,seenAt=-99,skyStamp='',nightIcon=null;
+let world,progress=12,stageBits=0xffffffff,ownClock=false,seenBeing=null,seenAt=-99,skyStamp='',nightIcon=null,bench=null,moving=0;
 const describe=m=>m>=1000?(m/1000).toLocaleString('ru',{maximumFractionDigits:m>100000?0:1})+' км':Math.round(m)+' м';
 const devices=[0,100,200,300,400,500];
 function adjust(n){
@@ -214,7 +214,7 @@ function createRenderer(){
      try{r=graphics(gl,g,tier);break}catch(err){console.warn('WebGL '+tier,err);plain=true}
     }
     if(!r)throw Error('WebGL');
-    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(e.target===canvas){gpuBlocked=true;resetRenderer();notify('Продолжаем без аппаратного ускорения.')}});
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(e.target===canvas){if(bench)endBench(false);gpuBlocked=true;resetRenderer();notify('Продолжаем без аппаратного ускорения.')}});
     return r;
    }
   }catch(err){console.warn('WebGL',err);gpuBlocked=true;if(gl)createCanvas()}
@@ -387,6 +387,148 @@ function capture(){
   setTimeout(()=>URL.revokeObjectURL(a.href),6000);notify('Кадр сохранён без интерфейса');
  },'image/png');
 }
+// Speed check: a fixed flight, timed. The plan and the arithmetic live in bench.js.
+function benchDevice(b){
+ let gpu='нет WebGL';
+ try{
+  const gl=renderer.gpu&&canvas.getContext('webgl2');
+  if(gl){const e=gl.getExtension('WEBGL_debug_renderer_info');gpu=String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER))}
+ }catch{}
+ return {gpu,ua:navigator.userAgent,cores:navigator.hardwareConcurrency||0,mem:navigator.deviceMemory||0,
+  webgpu:b.webgpu??(navigator.gpu?'есть':''),power:b.power,
+  screen:[screen.width,screen.height],dpr:devicePixelRatio,canvas:[canvas.width,canvas.height],quality,tier:renderer.tier,hdr:renderer.hdr};
+}
+async function startBench(){
+ if(busy||bench)return;
+ for(const d of dialogs)if(d.open)d.close();
+ $('almanac').hidden=true;if(!$('jukebox').hidden)music.close();
+ if(phase==='home'){await launch(false,Bench.plan[0].stop,0,false);if(phase==='home')return}
+ else if(phase==='tour')takeover();
+ resetTarget();clearMotion();setClean(false);
+ // Where the browser allows it, the video chip reports its own time per frame.
+ let gl=null,ext=null;
+ try{gl=renderer.gpu?canvas.getContext('webgl2'):null;ext=gl&&gl.getExtension('EXT_disjoint_timer_query_webgl2')}catch{}
+ const b=bench={i:-1,t:0,first:false,held:false,rest:45,idle:[],scenes:Bench.plan.map(()=>({frames:[],cpu:[],gpu:[],full:[],load:0,verts:0,seen:0})),
+  gl,ext,open:null,pending:[],pixel:new Uint8Array(4),origin:null,power:'',
+  kept:{mode:climate.mode,rate:climate.rate,hours:climate.hours,ownClock,zoom,cam:cam.slice()}};
+ // What the browser tells about WebGPU and about power. Both answers come later, and neither is required.
+ try{navigator.gpu?.requestAdapter({powerPreference:'high-performance'}).then(a=>{
+  b.webgpu=a?[a.info?.vendor,a.info?.architecture].filter(Boolean).join(' ')||'есть':'';
+ },()=>{b.webgpu=''})}catch{}
+ try{navigator.getBattery?.().then(p=>{b.power=p.charging?'от сети':'от батареи'},()=>{})}catch{}
+ // The same picture for everyone: full resolution for the level, every scene staged, no chance meetings.
+ scale=zoom=1;samples=perf=0;drift=null;nextEvent=Infinity;
+ document.body.classList.add('benching');$('benchBar').hidden=false;
+ g.stage(0xffffffff);benchNext();
+}
+function benchNext(){
+ const b=bench;b.i++;
+ if(b.i>=Bench.plan.length){endBench(true);return false}
+ const s=Bench.plan[b.i];
+ b.t=0;b.first=true;b.origin=nav.spot(s.stop);
+ climate.rate=60;climate.mode=s.weather;climate.skip(s.hour-climate.hours);ownClock=true;
+ lastMesh=null;dirty=true;
+ $('benchStep').textContent=(b.i+1)+' из '+Bench.plan.length+' · '+s.name;
+ return true;
+}
+// Where the camera is at this moment of the check. False once the last scene is done.
+function benchPose(dt){
+ const b=bench;
+ if(!b.first){b.t+=dt;if(b.t>=Bench.seconds&&!benchNext())return false}
+ const s=Bench.plan[b.i],t=b.t,p=b.origin,was=cam;
+ if(s.kind==='path'){cam=nav.shot(s.stop,Math.min(t,nav.sceneTime(s.stop)-.02));region=s.stop}
+ else if(s.kind==='orbit')cam=[p[0],p[1]+8,p[2],p[3]+.5*Math.sin(t*.42),p[4]-.03,0];
+ else{const a=.9,d=Bench.lead+130*t;cam=[p[0]+Math.sin(a)*d,p[1]+230,p[2]+Math.cos(a)*d,a,-.2,0]}
+ if(reduced)cam[5]=0;
+ vel=dt>0&&t>0?cam.slice(0,3).map((v,j)=>clamp((v-was[j])/dt,-400,400)):[0,0,0];
+ localClock=t;anim=t%nav.sceneTime(s.stop);
+ $('benchFill').style.width=((b.i+t/Bench.seconds)/Bench.plan.length*100).toFixed(1)+'%';
+ return true;
+}
+function benchSample(b,ms,began){
+ const s=b.scenes[b.i],cpu=performance.now()-began;
+ // The first frame of a scene builds its land and uploads it. That is loading, not flying.
+ if(b.first){s.load=cpu;b.first=false;b.held=true;return}
+ if(b.t<Bench.warm){b.held=false;return}
+ // ms is the time since the frame before, so it is the price of that frame. One that was made to wait does not count.
+ if(!b.held)s.frames.push(ms);
+ s.cpu.push(cpu);s.verts+=g.count()+moving;s.seen++;
+ // In a few short stretches each frame waits until the video chip has finished it: the whole price of a frame.
+ b.held=Bench.waits(b.t);
+ if(b.held){
+  try{if(b.gl)b.gl.readPixels(0,0,1,1,b.gl.RGBA,b.gl.UNSIGNED_BYTE,b.pixel)}catch{}
+  s.full.push(performance.now()-began);
+ }
+}
+function gpuBegin(b){
+ if(!b.ext)return;
+ try{b.open=b.gl.createQuery();b.gl.beginQuery(b.ext.TIME_ELAPSED_EXT,b.open)}catch{b.ext=b.open=null}
+}
+function gpuEnd(b){
+ if(!b.ext||!b.open)return;
+ try{
+  const gl=b.gl;gl.endQuery(b.ext.TIME_ELAPSED_EXT);
+  b.pending.push([b.open,b.i,!b.first&&b.t>=Bench.warm&&b.i<b.scenes.length]);b.open=null;
+  // Answers come a few frames late. One that never comes is dropped.
+  while(b.pending.length){
+   const [query,i,keep]=b.pending[0];
+   if(!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE)){if(b.pending.length<30)break}
+   else if(keep&&!gl.getParameter(b.ext.GPU_DISJOINT_EXT))b.scenes[i].gpu.push(gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6);
+   gl.deleteQuery(query);b.pending.shift();
+  }
+ }catch{b.ext=null}
+}
+function endBench(done,why='Замер прерван.'){
+ const b=bench;if(!b)return;
+ bench=null;
+ try{
+  if(b.gl&&b.ext){
+   if(b.open){b.gl.endQuery(b.ext.TIME_ELAPSED_EXT);b.gl.deleteQuery(b.open)}
+   for(const [query] of b.pending)b.gl.deleteQuery(query);
+  }
+ }catch{}
+ b.open=b.ext=null;b.pending=[];
+ const k=b.kept;
+ climate.mode=k.mode;climate.rate=k.rate;climate.skip(k.hours-climate.hours);ownClock=k.ownClock;
+ g.stage(stageBits);lastMesh=null;cam=k.cam;zoom=k.zoom;
+ document.body.classList.remove('benching');$('benchBar').hidden=true;
+ scale=1;samples=perf=0;nextEvent=weatherTime+8;clearMotion();dirty=true;lastTime=performance.now();
+ if(done)showVerdict(b);else notify(why,3600);
+}
+function showVerdict(b){
+ const r=Bench.report({device:benchDevice(b),idle:b.idle,when:new Date().toLocaleString('ru',{dateStyle:'short',timeStyle:'short'}),
+  scenes:b.scenes.map(s=>({...s,verts:s.seen?s.verts/s.seen:0}))});
+ const n=(x,d=1)=>x===null?'—':x.toLocaleString('ru',{maximumFractionDigits:d});
+ $('benchGrade').textContent=r.grade+' · '+n(r.all.fps)+' кадров в секунду';
+ $('benchGrade').dataset.grade=r.grade;
+ $('benchNote').textContent='Худший 1% кадров: '+n(r.all.low)+' к/с. '+
+  (r.full!==null?'Кадр целиком рисуется за '+n(r.full)+' мс':'Процессор тратит на кадр '+n(r.cpu)+' мс')+
+  (r.hz?'. Экран обновляется '+r.hz+' раз в секунду, выше этого счёт не поднимается':'')+'.'+
+  (r.all.fps<40&&quality!=='low'?' Попробуйте уровень «Экономная».':r.room!==null&&r.room>=40&&quality!=='high'?' Запас большой: попробуйте уровень «Детальная».':'');
+ $('benchRows').replaceChildren(...r.scenes.map(s=>{
+  const row=document.createElement('tr');
+  for(const v of [s.name,n(s.fps),n(s.low),n(s.full),n(s.cpu),n(s.gpu),n(s.load,0)]){const c=document.createElement('td');c.textContent=v;row.append(c)}
+  return row;
+ }));
+ $('benchText').value=r.text;$('benchLevel').value=quality;
+ $('benchCopy').textContent='Скопировать результат';$('benchMore').open=false;
+ verdict.showModal();
+}
+$('benchStart').onclick=()=>startBench();
+$('benchAgain').onclick=()=>{
+ const level=$('benchLevel').value;verdict.close();
+ if(level!==quality){$('quality').value=level;$('quality').onchange()}
+ startBench();
+};
+$('benchCopy').onclick=async()=>{
+ const box=$('benchText');let ok=false;
+ // Inside a frame the clipboard may be closed to the page. Then the text is selected and copied the old way.
+ try{
+  if(document.featurePolicy&&!document.featurePolicy.allowsFeature('clipboard-write'))throw Error('clipboard');
+  await navigator.clipboard.writeText(box.value);ok=true;
+ }catch{$('benchMore').open=true;box.focus();box.select();try{ok=document.execCommand('copy')}catch{}}
+ $('benchCopy').textContent=ok?'Скопировано':'Текст выделен: скопируйте его вручную';
+};
 $('home').onclick=()=>{if(phase!=='home')home();else{select(0);strip.scrollLeft=0}};
 $('fly').onclick=()=>launch(false,selected);
 $('tour').onclick=()=>launch(true);
@@ -572,7 +714,8 @@ function hud(now){
 }
 function draw(dt){
  if(!isPaused)weatherTime+=dt;
- if(phase==='tour'){
+ if(bench){if(!benchPose(dt))return}
+ else if(phase==='tour'){
   if(!isPaused)at=Math.min(total,at+dt);
   const f=tour.at(at);
   if(dt>0)vel=f.cam.slice(0,3).map((v,j)=>(v-cam[j])/dt);
@@ -594,6 +737,7 @@ function draw(dt){
  world.limit=coarse?4:6;world.tick(isPaused?0:dt,cam,climate.hours,weatherTime);
  let n=g.motionAt(anim,weatherTime)+encounter()+world.draw(relative,weatherTime);
  if(env.bolt){const [x,,z]=relative(env.bolt.p);n+=g.strike(weatherTime-env.bolt.at,env.bolt.salt,x,z,env.bolt.size)}
+ moving=n;
  env.expose=1+.5*u[59];
  const f=size();renderer.frame(view,weatherTime,f,n,env);nameTags(view,f);
  const v=Math.min(100,Math.hypot(...vel));
@@ -631,14 +775,21 @@ function frame(t){
  const raw=(t-lastTime)/1000;lastTime=t;
  if(document.hidden||dialogs.some(d=>d.open)||busy)return;
  if(phase==='home'){if(sound.enabled)sound.tick(2,0,0,0,false);return}
+ // Before the timed flight a few idle frames show how often the display itself refreshes.
+ if(bench&&bench.rest>0){bench.rest--;if(raw>.002&&raw<.1)bench.idle.push(raw*1000);return}
  if(isPaused&&!dirty){hud(t);return}
- try{draw(Math.min(.175,Math.max(0,raw)))}catch(e){
+ const b=bench,began=performance.now();
+ if(b)gpuBegin(b);
+ // The check keeps to real time even when frames are slow, so that it lasts as long as promised.
+ try{draw(Math.min(b?.5:.175,Math.max(0,raw)))}catch(e){
   console.error(e);
+  if(bench)endBench(false,'Замер прерван: ошибка рендера.');
   if(renderer?.gpu&&renderer.tier!=='low'&&!plain){plain=true;resetRenderer();notify('Графика упрощена: устройство не потянуло эффекты.')}
   else if(renderer?.gpu){gpuBlocked=true;resetRenderer();notify('Продолжаем без WebGL.')}
   else{home();notify('Ошибка рендера. Попробуй запустить полёт заново.',5000)}
- }
- if(quality==='auto'&&raw>0&&raw<.26){
+ }finally{if(b)gpuEnd(b)}
+ if(b&&b===bench)benchSample(b,raw*1000,began);
+ if(quality==='auto'&&!bench&&raw>0&&raw<.26){
   perf+=raw;samples++;
   if(samples===26){
    const avg=perf/samples;
@@ -651,7 +802,7 @@ function frame(t){
 function bindCanvas(){
  let tap=0;
  canvas.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return;
+  if(e.button!==0||bench)return;
   if(clean&&e.pointerType==='touch'&&performance.now()-tap<345){setClean(false);tap=0;return}
   tap=performance.now();canvas.focus();canvas.setPointerCapture(e.pointerId);
   look={id:e.pointerId,x:e.clientX,y:e.clientY};if(!manualAudio&&!sound.enabled)autoAudio();
@@ -665,7 +816,7 @@ function bindCanvas(){
   cam[3]+=dx*sensitivity;cam[4]=clamp(cam[4]-dy*sensitivity,-1.485,1.485);look.x=e.clientX;look.y=e.clientY;dirty=true;
  });
  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(e.pointerId===look?.id)look=null});
- canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.68,2.8);dirty=true},{passive:false});
+ canvas.addEventListener('wheel',e=>{e.preventDefault();if(bench)return;zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.68,2.8);dirty=true},{passive:false});
 }
 bindCanvas();
 const pad=$('pad');
@@ -681,14 +832,15 @@ for(const id of ['rise','drop']){
  $(id).onlostpointercapture=()=>lift=0;
 }
 addEventListener('blur',()=>{clearMotion();lastTime=performance.now()});
-document.addEventListener('visibilitychange',()=>{clearMotion();lastTime=performance.now();sound.suspend(document.hidden)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&bench)endBench(false,'Замер прерван: вкладка была скрыта.');clearMotion();lastTime=performance.now();sound.suspend(document.hidden)});
 addEventListener('resize',()=>{dirty=true});
 const bindings=new Set(['KeyW','KeyS','KeyD','KeyA','KeyQ','KeyE','ControlLeft','ControlRight','ShiftLeft','ShiftRight','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
 addEventListener('keydown',e=>{
  const k=e.code;
  if(e.metaKey||e.altKey||busy)return;
  if(e.ctrlKey&&!bindings.has(k))return;
- if(e.target.tagName==='SELECT'||e.target.type==='search')return;
+ if(e.target.tagName==='SELECT'||e.target.type==='search'||e.target.tagName==='TEXTAREA')return;
+ if(bench){if(k==='Escape')endBench(false);e.preventDefault();return}
  const shown=dialogs.find(d=>d.open);
  if(shown){if(k==='KeyM'||k==='KeyC'||k==='Slash'||k==='KeyK')shown.close();return}
  if(k==='KeyK'){if(!e.repeat)show(saga);return}
@@ -731,10 +883,11 @@ ready().then(()=>{if(q.get('mode')==='map'&&!q.has('start'))show(catalog)}).catc
 // Hooks for the headless checks: ?dev exposes the state a test needs and nothing else.
 if(q.has('dev'))window.SKF={info:()=>({gpu:!!renderer?.gpu,tier:renderer?.tier,hdr:!!renderer?.hdr,phase,biome,mesh:g?g.count():0,hour:climate?+climate.hour.toFixed(2):0}),
  get climate(){return climate},get world(){return world},get cam(){return cam},set cam(v){cam=v;stopPilot();dirty=true},jump:i=>jump(i),get g(){return g},get u(){return u},
- stage:b=>{stageBits=b>>>0;g.stage(stageBits);lastMesh=null;dirty=true},setProgress,show:n=>show($(n))};
+ stage:b=>{stageBits=b>>>0;g.stage(stageBits);lastMesh=null;dirty=true},setProgress,show:n=>show($(n)),get bench(){return bench},startBench};
 requestAnimationFrame(frame);
 const toNumber=(name,def=0)=>{const n=Number(q.get(name));return Number.isFinite(n)?n:def};
 if(q.get('mode')==='tour'||q.get('route')==='13')launch(true,0,toNumber('t'),false);
+else if(q.has('bench'))ready().then(startBench).catch(e=>console.error(e));
 else if(q.has('start')){
  const i=Math.floor(toNumber('start'))-1;
  launch(false,allowed(i)?i:0,toNumber('t'),false).then(()=>{

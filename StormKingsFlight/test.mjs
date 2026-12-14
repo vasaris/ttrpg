@@ -153,4 +153,55 @@ world.spawn(16,cam[0]+30,cam[2]+30,1,0,false);world.tick(.1,cam,9.5,1);
 assert.ok(world.near.length>0&&world.near.length<=6);
 world.tick(.1,cam,9.5,100);assert.equal(world.all.length,world.roster,'chance meetings expire');
 assert.ok(maxGeometry<1199996);
+// Speed check: the plan is flyable and the report survives the trip through its short code.
+const Bench=require('./dist/bench.js');
+assert.equal(Bench.total,45);assert.equal(Bench.plan.length,5);
+for(const s of Bench.plan){
+ assert.ok(s.stop>=0&&s.stop<N.coords.length&&N.enabled(s.stop,12)&&s.name,'no such place in the check: '+s.name);
+ assert.ok(s.weather in climate.modes&&s.hour>=0&&s.hour<24,'weather of '+s.name);
+ assert.ok(['path','orbit','cruise'].includes(s.kind));
+ // An authored camera path has to last about as long as the scene is timed.
+ if(s.kind==='path'){assert.ok(s.stop<22&&nav.sceneTime(s.stop)>Bench.seconds-1.5,'camera path too short for '+s.name)}
+ if(s.kind==='cruise'){
+  // The straight flight keeps well clear of the ground all the way.
+  const p=nav.spot(s.stop);
+  for(let t=0;t<=Bench.seconds;t+=.25){
+   const d=Bench.lead+130*t,x=p[0]+Math.sin(.9)*d,z=p[2]+Math.cos(.9)*d;
+   assert.ok(p[1]+230-g.relief(...N.sheet([x,z]))>120,'the cruise of the check flies too low');
+  }
+ }
+}
+{
+ let waiting=0;for(let t=0;t<Bench.seconds;t+=.01)if(Bench.waits(t))waiting++;
+ close(waiting/100,1.5,.03);assert.ok(!Bench.waits(Bench.warm)&&!Bench.waits(0)&&Bench.waits(Bench.seconds-.01));
+ const even=Bench.summarize(Array(200).fill(1000/60));
+ close(even.fps,60,.06);close(even.low,60,.06);assert.equal(even.n,200);
+ const uneven=Bench.summarize([...Array(198).fill(10),50,50]);
+ close(uneven.low,20,.01);assert.ok(uneven.fps>90&&uneven.fps<100);close(uneven.ms,10);
+ assert.deepEqual(Bench.summarize([]),{n:0,fps:0,low:0,ms:0});
+ assert.deepEqual([[16.7],[8.33],[6.94],[20.1],[]].map(a=>Bench.refresh(a.length?Array(30).fill(a[0]):[])),[60,120,144,50,0]);
+ assert.deepEqual([60,55,54.9,40,39,28,27].map(Bench.grade),['Плавно','Плавно','Хорошо','Хорошо','Терпимо','Терпимо','Тяжело']);
+ assert.equal(Bench.browser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15'),'Safari 26 · macOS');
+ assert.equal(Bench.browser('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0'),'Edge 143 · Windows');
+ assert.equal(Bench.browser('Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0'),'Firefox 146 · Linux');
+ const device={gpu:'Test GPU',ua:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+  cores:8,mem:8,webgpu:'apple metal-3',power:'от сети',screen:[1440,900],dpr:2,canvas:[1744,1088],quality:'auto',tier:'mid',hdr:true};
+ const run=(gpu,full)=>({when:'сейчас',idle:Array(40).fill(16.67),device,scenes:Bench.plan.map((_,i)=>({frames:Array(300).fill(17+i),cpu:Array(300).fill(5+i),
+  gpu:gpu?Array(200).fill(7):[],full:full?Array(80).fill(10+i):[],load:250+i,verts:400000+i*1000}))});
+ const r=Bench.report(run(true,true)),back=Bench.parse(r.code);
+ assert.equal(r.hz,60);close(r.full,12);assert.equal(r.room,28);assert.equal(r.grade,'Хорошо');
+ assert.ok(r.text.endsWith('Код: '+r.code)&&r.text.includes('Test GPU')&&r.text.includes('Chrome 143 · macOS')&&r.text.includes('запас 28%'));
+ assert.equal(r.text.split('\n').length,8+Bench.plan.length);
+ assert.deepEqual([back.quality,back.tier,back.hdr,back.canvas,back.hz,back.fps,back.cpu,back.gpu,back.full],['auto','mid',true,[1744,1088],60,r.all.fps,r.cpu,7,12]);
+ back.scenes.forEach((s,i)=>assert.deepEqual([s.name,s.fps,s.cpu,s.gpu,s.full,s.load,s.verts],[Bench.plan[i].name,r.scenes[i].fps,5+i,7,10+i,250+i,400+i]));
+ assert.deepEqual(Bench.parse(r.text.split('\n').pop()),back);
+ // A browser that tells nothing about the video chip still gets a report, without the parts it cannot know.
+ const bare=Bench.report(run(false,false)),thin=Bench.parse(bare.code);
+ assert.ok(bare.gpu===null&&bare.full===null&&bare.room===null&&thin.gpu===null&&thin.full===null&&thin.scenes[0].gpu===null);
+ assert.ok(!bare.text.includes('запас')&&!bare.text.includes('null')&&!bare.text.includes('NaN'));
+ // Slower than the display: no room is left, and the text says so plainly.
+ const slow=run(true,true);slow.scenes.forEach(s=>{s.full=Array(80).fill(40)});
+ assert.ok(Bench.report(slow).room<0&&Bench.report(slow).text.includes('запаса нет'));
+ assert.equal(Bench.parse('SKF1;x'),null);assert.equal(Bench.parse(''),null);
+}
 console.log('OK.',tests,'tour poses, 95 sites, 17 events, 36 beings,',world.roster,'on the roads, peak vertices',maxGeometry);
